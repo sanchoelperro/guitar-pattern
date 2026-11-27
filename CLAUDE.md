@@ -1,0 +1,84 @@
+# Guitar Pattern — guidance for Claude sessions
+
+@AGENTS.md
+
+## Project summary
+
+Personal, fully client-side web app for classical guitar composition:
+pick chords from a palette into a progression, pick or edit a MelBay-style
+fingerpicking pattern (string numbers + p/i/m/a), hear it played back
+(synth or metronome click), and export a MelBay-style PDF via the browser's
+print dialog.
+
+The original spec is `GUITAR_APP_PROJECT_CONTEXT.md`. Where this file and the
+spec disagree, this file wins (it records later decisions).
+
+## Tech stack (actual versions)
+
+- Next.js 16.4.6 (App Router), React 19.3, TypeScript strict mode
+  (the spec says Next 15; create-next-app@latest gave 16).
+- Tailwind CSS v4.3, CSS-first: `@import "tailwindcss"` in `app/globals.css`,
+  wired via `@tailwindcss/postcss` in `postcss.config.mjs`.
+  create-next-app 16.4 defaults to a `@tailwindcss/turbopack` loader in
+  `next.config.ts`; we deliberately replaced it with the PostCSS plugin.
+- ESLint 9 flat config (`eslint.config.mjs`); run with `npm run lint`
+  (`next lint` no longer exists).
+- No backend, no database, no extra UI libraries.
+  Web Audio API for sound, Canvas for chord diagrams.
+
+## Working agreements
+
+- The user is a senior .NET developer (C#, WPF, SQL Server), newer to React/
+  Next.js. Before coding each phase, briefly explain the React/Next.js
+  concepts it uses, with C# analogies where helpful.
+- Work in phases. Finish ONE phase, then stop and report: files created and
+  why, how to run and verify, and a preview of the next phase. Wait for the
+  user's go-ahead before starting the next phase.
+- Maintainability first: small files, clear names, comments on anything
+  non-obvious. No clever abstractions.
+- For setup commands and versions, check the official Next.js / Tailwind docs
+  rather than memory, and report what was found.
+- Windows laptop. If `npm install` fails with an SSL error, tell the user;
+  do not change npm config.
+- Commit at the end of each phase with a clear message. Never push (the user
+  adds the remote later).
+- Run `npm run lint` and `npm run build` before declaring a phase done.
+
+## Data conventions
+
+- String numbers follow MelBay: 6 = low E ... 1 = high e.
+- A chord is ONE `ChordShape` in `lib/chordData.ts`: `frets` and `fingers`,
+  each six entries ordered low E -> high e (index 0 = string 6).
+  `null` fret = muted, `0` = open. Diagram dots, barres, ○/× and audio
+  frequencies are all derived from this; never store chord data twice.
+  Use `stringNumberToIndex()` in `lib/audioEngine.ts` to convert.
+- A barre is implied when the same finger sits on several strings at the same
+  fret; the diagram draws it from the lowest to the highest such string.
+- Chord voicings were verified against published sources (cited in
+  `lib/chordData.ts`). Do not change a voicing without a cited source.
+- Approved voicing choices: small F (x x 3 2 1 1), G with 3-2-4 fingering,
+  Bm as the x 2 4 4 3 2 barre.
+- Right-hand fingers are p/i/m/a (not T/R). Presets follow the classical
+  convention: p = bass strings, i = string 3, m = string 2, a = string 1.
+- Open issue for Phase 5: presets pluck string 5/6 with p, but C, A, Am, Bm
+  mute string 6 and D, Dm, F mute strings 5 and 6; likely fix is to move p to
+  the chord's lowest sounding string (its root).
+
+## Structure
+
+- `app/` routes (`page.tsx`, `layout.tsx`, `globals.css`)
+- `components/` UI components (from Phase 2)
+- `hooks/` React state/audio hooks (from Phase 3)
+- `lib/` pure logic and data, no React
+- `types/index.ts` shared types
+
+## Phase plan
+
+1. Scaffold, types, chord data, pattern presets, frequency math, placeholder page
+2. Stateless components: ChordDiagram (canvas), BeatSlot
+3. Composition state hook, chord palette, progression
+4. Pattern editor (preset buttons + string × finger grid)
+5. Audio playback + metronome with a look-ahead Web Audio scheduler (not setInterval)
+6. PDF export: print stylesheet / dedicated print view + `window.print()`, with title prompt
+   (the popup failure in the prototype was an artifact-sandbox limit)
+7. localStorage persistence, then multi-section compositions
