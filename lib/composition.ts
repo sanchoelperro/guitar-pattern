@@ -2,40 +2,68 @@
 // state and returns a NEW state object (never modifies the old one), much
 // like a C# record with a `with` expression. hooks/useComposition.ts wires
 // these into React state.
+//
+// Section-list operations (add, rename, reorder ...) live in lib/sections.ts.
 
 import { PATTERN_PRESETS } from "@/lib/patternPresets";
-import type { ChordName, CompositionState, Pattern, PlaybackMode } from "@/types";
+import type { ChordName, CompositionState, Pattern, PlaybackMode, Section } from "@/types";
 
 export const BPM_MIN = 40;
 export const BPM_MAX = 200;
-/** Keeps the progression to a manageable length on screen and in the PDF. */
+/** Per section; keeps a progression manageable on screen and in the PDF. */
 export const MAX_PROGRESSION_LENGTH = 16;
 
 /** What a new composition starts with. */
 export const DEFAULT_COMPOSITION: CompositionState = {
-  progression: ["C", "Am", "Dm", "G"],
-  pattern: PATTERN_PRESETS[0].beats,
+  sections: [
+    {
+      id: "section-main",
+      name: "Main",
+      progression: ["C", "Am", "Dm", "G"],
+      pattern: PATTERN_PRESETS[0].beats,
+      repeats: 1,
+    },
+  ],
   bpm: 80,
   mode: "synth",
 };
 
-/** Appends a chord; ignored once the progression is full. */
-export function addChord(state: CompositionState, chord: ChordName): CompositionState {
-  if (state.progression.length >= MAX_PROGRESSION_LENGTH) return state;
-  return { ...state, progression: [...state.progression, chord] };
+/**
+ * Applies `update` to the section with `sectionId`; other sections are
+ * reused as-is. Unknown ids leave the state unchanged.
+ */
+export function updateSection(
+  state: CompositionState,
+  sectionId: string,
+  update: (section: Section) => Section,
+): CompositionState {
+  return {
+    ...state,
+    sections: state.sections.map((s) => (s.id === sectionId ? update(s) : s)),
+  };
+}
+
+/** Appends a chord to a section; ignored once its progression is full. */
+export function addChord(state: CompositionState, sectionId: string, chord: ChordName): CompositionState {
+  return updateSection(state, sectionId, (s) =>
+    s.progression.length >= MAX_PROGRESSION_LENGTH ? s : { ...s, progression: [...s.progression, chord] },
+  );
 }
 
 /** Removes the chord at `index` (0-based). The same chord may appear several times. */
-export function removeChordAt(state: CompositionState, index: number): CompositionState {
-  return { ...state, progression: state.progression.filter((_, i) => i !== index) };
+export function removeChordAt(state: CompositionState, sectionId: string, index: number): CompositionState {
+  return updateSection(state, sectionId, (s) => ({
+    ...s,
+    progression: s.progression.filter((_, i) => i !== index),
+  }));
 }
 
-export function clearProgression(state: CompositionState): CompositionState {
-  return { ...state, progression: [] };
+export function clearProgression(state: CompositionState, sectionId: string): CompositionState {
+  return updateSection(state, sectionId, (s) => ({ ...s, progression: [] }));
 }
 
-export function setPattern(state: CompositionState, pattern: Pattern): CompositionState {
-  return { ...state, pattern };
+export function setPattern(state: CompositionState, sectionId: string, pattern: Pattern): CompositionState {
+  return updateSection(state, sectionId, (s) => ({ ...s, pattern }));
 }
 
 /** Sets the tempo, rounded and clamped to BPM_MIN..BPM_MAX. */
@@ -51,4 +79,14 @@ export function setMode(state: CompositionState, mode: PlaybackMode): Compositio
 /** Chords in order of first appearance, without repeats: C Am C G -> C Am G. */
 export function uniqueChords(progression: ChordName[]): ChordName[] {
   return [...new Set(progression)];
+}
+
+/** Every chord used anywhere in the composition, in order of first use. */
+export function allChords(state: CompositionState): ChordName[] {
+  return uniqueChords(state.sections.flatMap((s) => s.progression));
+}
+
+/** True if at least one section has chords, i.e. there is something to play. */
+export function hasAnyChords(state: CompositionState): boolean {
+  return state.sections.some((s) => s.progression.length > 0);
 }

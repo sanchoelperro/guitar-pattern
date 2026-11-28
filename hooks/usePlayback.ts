@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CHORDS } from "@/lib/chordData";
+import { hasAnyChords } from "@/lib/composition";
 import {
   isAccentSlot,
   isClickSlot,
@@ -50,7 +51,7 @@ export function usePlayback(composition: CompositionState) {
 
   function play() {
     if (schedulerRef.current) return; // already playing
-    if (compositionRef.current.progression.length === 0) return;
+    if (!hasAnyChords(compositionRef.current)) return;
 
     // Created on the first click: browsers only allow audio after a user gesture.
     const ctx = audioContextRef.current ?? new AudioContext();
@@ -61,13 +62,14 @@ export function usePlayback(composition: CompositionState) {
 
     // Book one step's sound at `time`, and schedule its UI highlight.
     function onStep(step: number, time: number) {
-      const { progression, pattern, mode } = compositionRef.current;
-      if (progression.length === 0 || pattern.length === 0) return;
+      const { sections, mode } = compositionRef.current;
+      const pos = positionAt(step, sections);
+      if (pos === null) return; // every section was emptied while playing
 
-      const pos = positionAt(step, pattern.length, progression.length);
+      const section = sections[pos.sectionIndex];
       if (mode === "synth") {
-        const chord = CHORDS[progression[pos.chordIndex]];
-        for (const note of resolveBeatNotes(chord, pattern[pos.beatIndex])) {
+        const chord = CHORDS[section.progression[pos.chordIndex]];
+        for (const note of resolveBeatNotes(chord, section.pattern[pos.beatIndex])) {
           playPluck(ctx, output, note.frequency, time);
         }
       } else if (isClickSlot(pos.beatIndex)) {

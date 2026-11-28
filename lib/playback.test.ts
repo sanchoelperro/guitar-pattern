@@ -9,6 +9,7 @@ import {
   resolveBeatNotes,
   slotDurationSeconds,
 } from "@/lib/playback";
+import type { ChordName, Section } from "@/types";
 
 describe("timing", () => {
   it("a slot is an eighth note: half a beat", () => {
@@ -22,13 +23,38 @@ describe("timing", () => {
   });
 });
 
+/** A section with `chords` chords, a pattern of `beats` rests, and `repeats`. */
+function section(chords: ChordName[], beats: number, repeats = 1): Section {
+  return { id: chords.join(""), name: "", progression: chords, pattern: Array.from({ length: beats }, () => []), repeats };
+}
+const at = (sectionIndex: number, chordIndex: number, beatIndex: number) => ({ sectionIndex, chordIndex, beatIndex });
+
 describe("positionAt", () => {
   it("plays the whole pattern on each chord, then loops the progression", () => {
-    // 4-slot pattern, 2 chords
-    expect(positionAt(0, 4, 2)).toEqual({ chordIndex: 0, beatIndex: 0 });
-    expect(positionAt(3, 4, 2)).toEqual({ chordIndex: 0, beatIndex: 3 });
-    expect(positionAt(4, 4, 2)).toEqual({ chordIndex: 1, beatIndex: 0 });
-    expect(positionAt(8, 4, 2)).toEqual({ chordIndex: 0, beatIndex: 0 });
+    const sections = [section(["C", "G"], 4)];
+    expect(positionAt(0, sections)).toEqual(at(0, 0, 0));
+    expect(positionAt(3, sections)).toEqual(at(0, 0, 3));
+    expect(positionAt(4, sections)).toEqual(at(0, 1, 0));
+    expect(positionAt(8, sections)).toEqual(at(0, 0, 0));
+  });
+
+  it("honours repeats, then moves to the next section, then loops", () => {
+    // Verse: 2 chords x 4 beats x 2 repeats = 16 steps; Chorus: 1 chord x 6 beats = 6 steps
+    const sections = [section(["C", "G"], 4, 2), section(["Am"], 6)];
+    expect(positionAt(8, sections)).toEqual(at(0, 0, 0)); // second time through the verse
+    expect(positionAt(15, sections)).toEqual(at(0, 1, 3)); // last verse step
+    expect(positionAt(16, sections)).toEqual(at(1, 0, 0)); // chorus starts
+    expect(positionAt(21, sections)).toEqual(at(1, 0, 5)); // last chorus step
+    expect(positionAt(22, sections)).toEqual(at(0, 0, 0)); // loops to the verse
+  });
+
+  it("skips sections without chords", () => {
+    const sections = [section([], 4), section(["E"], 4)];
+    expect(positionAt(0, sections)).toEqual(at(1, 0, 0));
+  });
+
+  it("returns null when nothing has chords", () => {
+    expect(positionAt(0, [section([], 4)])).toBeNull();
   });
 });
 

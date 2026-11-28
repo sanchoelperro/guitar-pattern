@@ -2,7 +2,7 @@
 // actually sounds on a given chord. No Web Audio here (see lib/synth.ts).
 
 import { chordStringFrequency, stringNumberToIndex } from "@/lib/audioEngine";
-import type { Beat, ChordShape, StringNumber } from "@/types";
+import type { Beat, ChordShape, Section, StringNumber } from "@/types";
 
 /**
  * Seconds per pattern slot. Slots are eighth notes (counted 1 + 2 +),
@@ -14,19 +14,43 @@ export function slotDurationSeconds(bpm: number): number {
 
 /** Where a running step counter is in the loop. */
 export type PlaybackPosition = {
-  chordIndex: number; // index into the progression
-  beatIndex: number; // index into the pattern
+  sectionIndex: number; // index into composition.sections
+  chordIndex: number; // index into that section's progression
+  beatIndex: number; // index into that section's pattern
 };
 
+/** Steps (pattern slots) one section takes, including its repeats. */
+export function stepsInSection(section: Section): number {
+  return section.repeats * section.progression.length * section.pattern.length;
+}
+
 /**
- * Each chord lasts one full pass of the pattern, then the next chord starts;
- * the progression loops forever.
+ * Maps a step counter to a position in the piece. Within a section, each
+ * chord lasts one full pass of its pattern; the progression plays `repeats`
+ * times; then the next section starts. After the last section it loops.
+ * Sections without chords take no time (skipped).
+ * Returns null when no section has anything to play.
  */
-export function positionAt(step: number, patternLength: number, progressionLength: number): PlaybackPosition {
-  return {
-    beatIndex: step % patternLength,
-    chordIndex: Math.floor(step / patternLength) % progressionLength,
-  };
+export function positionAt(step: number, sections: Section[]): PlaybackPosition | null {
+  const loopLength = sections.reduce((sum, s) => sum + stepsInSection(s), 0);
+  if (loopLength === 0) return null;
+
+  let remaining = step % loopLength;
+  for (let sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
+    const section = sections[sectionIndex];
+    const length = stepsInSection(section);
+    if (remaining < length) {
+      const patternLength = section.pattern.length;
+      const bar = Math.floor(remaining / patternLength); // which chord pass, across repeats
+      return {
+        sectionIndex,
+        chordIndex: bar % section.progression.length,
+        beatIndex: remaining % patternLength,
+      };
+    }
+    remaining -= length;
+  }
+  return null; // unreachable: remaining < loopLength
 }
 
 /** Metronome clicks on the numbered counts (slots 0, 2, 4 ...). */

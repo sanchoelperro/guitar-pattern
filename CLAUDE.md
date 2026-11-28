@@ -71,10 +71,26 @@ spec disagree, this file wins (it records later decisions).
   muted string plays the chord's lowest sounding string (its root); i/m/a on
   a muted string are skipped; a string never sounds twice in one beat.
 
+## Sections
+
+- `CompositionState` = `{ sections: Section[], bpm, mode }`. Each `Section`
+  has a stable `id` (React keys, selection), `name`, its own `progression`
+  and `pattern`, and `repeats` (1-8). Max 12 sections; never fewer than 1.
+- Chord/pattern edits take a `sectionId` (`lib/composition.ts`, via
+  `updateSection`); list operations (add, rename, repeats, duplicate, move,
+  delete) are in `lib/sections.ts`. Ids come from `newSectionId()`
+  (Math.random based, because crypto.randomUUID needs a secure context).
+- The selected section id is UI state in `Composer`, with a derived fallback
+  to the first section. `PatternEditor` is keyed by section id so beat
+  selection resets when switching sections.
+
 ## Playback model
 
 - Pattern slots are eighth notes (1 + 2 +); BPM counts the numbered beats,
-  so one slot = `60 / bpm / 2` s. Each chord lasts one pass of the pattern.
+  so one slot = `60 / bpm / 2` s. Each chord lasts one pass of its
+  section's pattern; the progression plays `repeats` times; then the next
+  section; after the last section it loops. Sections with no chords are
+  skipped (`positionAt` in `lib/playback.ts`).
 - Metronome (Click mode) ticks on numbered counts, accent on count 1 of
   each chord. Synth mode plays notes only.
 - Timing uses a look-ahead scheduler (`lib/scheduler.ts`): a 25 ms timer
@@ -92,7 +108,8 @@ spec disagree, this file wins (it records later decisions).
   (drops unknown chords/invalid notes, clamps BPM, defaults the rest) and
   returns null for an unknown version. When the saved shape changes, bump
   `SAVE_VERSION` and add an upgrade path for the old version; don't just
-  discard users' work.
+  discard users' work. Current version is 2 (sections); v1 saves (single
+  progression) are upgraded to one section named "Main".
 - The Composer is rendered in the browser only (`components/ComposerLoader.tsx`,
   `dynamic(..., { ssr: false })`) so `useState(() => loadComposition() ?? DEFAULT)`
   can read storage on the first render with no hydration mismatch and no
@@ -107,7 +124,9 @@ spec disagree, this file wins (it records later decisions).
 - Export flow: title prompt -> `cleanTitle` -> `flushSync` the title into the
   print view -> `printDocument(suggestedFileName(title))`, which swaps
   `document.title` (the browser's default PDF file name) and restores it on
-  `afterprint`. No BPM on the sheet.
+  `afterprint`. No BPM on the sheet. With several sections the sheet shows a
+  "Form: Verse ×2 → Chorus" line, diagrams once for all chords, then each
+  section's pills and pattern table.
 - Chord diagrams print straight from canvas, drawn at 4x resolution
   (`minPixelRatio`); no toDataURL images needed.
 - Print CSS lives in `app/globals.css` (`@page` margin, print-color-adjust
@@ -131,3 +150,8 @@ spec disagree, this file wins (it records later decisions).
 6. PDF export: print stylesheet / dedicated print view + `window.print()`, with title prompt
    (the popup failure in the prototype was an artifact-sandbox limit)
 7. localStorage persistence, then multi-section compositions
+
+All seven phases are complete. Remaining ideas from the spec's backlog:
+expand the chord library (7ths, sus, dim, aug; needs cited voicings and
+higher-position diagrams), staff notation via VexFlow, JSON import/export,
+tap tempo, desktop packaging.

@@ -1,7 +1,7 @@
 "use client";
-// The main composer screen. It owns the composition state (useComposition)
-// and the playback controller (usePlayback), and passes data + callbacks
-// down to stateless children.
+// The main composer screen. It owns the composition state (useComposition),
+// the playback controller (usePlayback) and which section is being edited,
+// and passes data + callbacks down to stateless children.
 
 import { useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -11,19 +11,30 @@ import ChordProgression from "@/components/ChordProgression";
 import ExportButton from "@/components/ExportButton";
 import PatternEditor from "@/components/PatternEditor";
 import PrintView from "@/components/PrintView";
+import SectionBar from "@/components/SectionBar";
 import Transport from "@/components/Transport";
 import { useComposition } from "@/hooks/useComposition";
 import { usePlayback } from "@/hooks/usePlayback";
-import { MAX_PROGRESSION_LENGTH } from "@/lib/composition";
+import { hasAnyChords, MAX_PROGRESSION_LENGTH } from "@/lib/composition";
 import { cleanTitle, suggestedFileName } from "@/lib/exportTitle";
 import { printDocument } from "@/lib/printDocument";
+import { createSection, displayName, newSectionId, suggestSectionName } from "@/lib/sections";
 import { loadExportTitle, saveExportTitle } from "@/lib/storage";
 
 export default function Composer() {
-  const { composition, addChord, removeChordAt, clearProgression, setPattern, setBpm, setMode, reset } =
-    useComposition();
+  const actions = useComposition();
+  const { composition } = actions;
   const playback = usePlayback(composition);
-  const isFull = composition.progression.length >= MAX_PROGRESSION_LENGTH;
+
+  // Which section the palette and editors work on (UI-only state).
+  // Derived fallback: if that section is gone (deleted, or a reset), use the first.
+  const [selectedId, setSelectedId] = useState(composition.sections[0].id);
+  const selectedIndex = Math.max(0, composition.sections.findIndex((s) => s.id === selectedId));
+  const section = composition.sections[selectedIndex];
+  const isFull = section.progression.length >= MAX_PROGRESSION_LENGTH;
+
+  // Highlights only apply when the playing section is the one on screen.
+  const playingHere = playback.position?.sectionIndex === selectedIndex ? playback.position : null;
 
   // Last export title (remembered across visits) and the export date, both
   // shown on the printed sheet. Safe to read storage here: see ComposerLoader.
@@ -45,10 +56,34 @@ export default function Composer() {
   function handleNewComposition() {
     if (!window.confirm("Start a new composition? Your current one will be replaced.")) return;
     playback.stop();
-    reset();
+    actions.reset();
     setExportTitle("");
     setExportDate("");
     saveExportTitle("");
+  }
+
+  function handleAddSection() {
+    const newSection = createSection(suggestSectionName(composition.sections));
+    actions.addSection(newSection);
+    setSelectedId(newSection.id);
+  }
+
+  function handleDuplicateSection(sectionId: string) {
+    const newId = newSectionId();
+    actions.duplicateSection(sectionId, newId);
+    setSelectedId(newId);
+  }
+
+  function handleDeleteSection(sectionId: string) {
+    const target = composition.sections.find((s) => s.id === sectionId);
+    if (target && target.progression.length > 0 && !window.confirm(`Delete section "${displayName(target)}"?`)) {
+      return;
+    }
+    // Select a neighbour so the screen doesn't jump to the first section.
+    const index = composition.sections.findIndex((s) => s.id === sectionId);
+    const neighbour = composition.sections[index + 1] ?? composition.sections[index - 1];
+    actions.deleteSection(sectionId);
+    if (neighbour) setSelectedId(neighbour.id);
   }
 
   return (
@@ -57,13 +92,13 @@ export default function Composer() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <Transport
             isPlaying={playback.isPlaying}
-            canPlay={composition.progression.length > 0}
+            canPlay={hasAnyChords(composition)}
             onPlay={playback.play}
             onStop={playback.stop}
             bpm={composition.bpm}
-            onBpmChange={setBpm}
+            onBpmChange={actions.setBpm}
             mode={composition.mode}
-            onModeChange={setMode}
+            onModeChange={actions.setMode}
           />
           <div className="flex items-center gap-3">
             <ExportButton onExport={handleExport} initialTitle={exportTitle} />
@@ -77,48 +112,60 @@ export default function Composer() {
           </div>
         </div>
 
-        <Section title="Chord palette">
-          <ChordPalette onSelect={addChord} disabled={isFull} />
+        <Panel title="Sections">
+          <SectionBar
+            sections={composition.sections}
+            selectedId={section.id}
+            playingIndex={playback.position?.sectionIndex ?? null}
+            onSelect={setSelectedId}
+            onAdd={handleAddSection}
+            onRename={actions.renameSection}
+            onRepeatsChange={actions.setRepeats}
+            onMove={actions.moveSection}
+            onDuplicate={handleDuplicateSection}
+            onDelete={handleDeleteSection}
+          />
+        </Panel>
+
+        <Panel title="Chord palette">
+          <ChordPalette onSelect={(chord) => actions.addChord(section.id, chord)} disabled={isFull} />
           {isFull && (
             <p className="mt-2 text-sm text-stone-500">
               Progression is full ({MAX_PROGRESSION_LENGTH} chords).
             </p>
           )}
-        </Section>
+        </Panel>
 
-        <Section title="Progression">
+        <Panel title={`Progression: ${displayName(section)}`}>
           <ChordProgression
-            progression={composition.progression}
-            onRemove={removeChordAt}
-            onClear={clearProgression}
-            activeIndex={playback.position?.chordIndex ?? null}
+            progression={section.progression}
+            onRemove={(index) => actions.removeChordAt(section.id, index)}
+            onClear={() => actions.clearProgression(section.id)}
+            activeIndex={playingHere?.chordIndex ?? null}
           />
-        </Section>
+        </Panel>
 
-        <Section title="Chord diagrams">
-          <ChordDiagramRow progression={composition.progression} />
-        </Section>
+        <Panel title="Chord diagrams">
+          <ChordDiagramRow progression={section.progression} />
+        </Panel>
 
-        <Section title="Pattern">
+        <Panel title={`Pattern: ${displayName(section)}`}>
+          {/* key: switching sections gives a fresh editor (beat selection resets). */}
           <PatternEditor
-            pattern={composition.pattern}
-            onChange={setPattern}
-            activeBeatIndex={playback.position?.beatIndex ?? null}
+            key={section.id}
+            pattern={section.pattern}
+            onChange={(pattern) => actions.setPattern(section.id, pattern)}
+            activeBeatIndex={playingHere?.beatIndex ?? null}
           />
-        </Section>
+        </Panel>
       </div>
 
-      <PrintView
-        title={cleanTitle(exportTitle)}
-        date={exportDate}
-        progression={composition.progression}
-        pattern={composition.pattern}
-      />
+      <PrintView title={cleanTitle(exportTitle)} date={exportDate} composition={composition} />
     </>
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
       <h2 className="mb-3 text-xl font-semibold">{title}</h2>

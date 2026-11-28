@@ -102,9 +102,20 @@ export type PatternPreset = {
 /** 'synth' = play the notes, 'metro' = metronome click only. */
 export type PlaybackMode = "synth" | "metro";
 
-export type CompositionState = {
+/** A named part of the piece (Intro, Verse ...) with its own chords and pattern. */
+export type Section = {
+  /** Stable identity for React keys and selection; never shown. */
+  id: string;
+  name: string;
   progression: ChordName[];
   pattern: Pattern;
+  /** How many times the progression plays before the next section (1+). */
+  repeats: number;
+};
+
+/** The whole piece. Tempo and playback mode are shared by all sections. */
+export type CompositionState = {
+  sections: Section[];
   bpm: number;
   mode: PlaybackMode;
 };
