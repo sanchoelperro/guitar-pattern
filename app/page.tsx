@@ -1,7 +1,8 @@
 // Home page. A Server Component that renders the static header and hands
-// the interactive part to the Composer Client Component.
+// the interactive part to the Composer (loaded in the browser only; see
+// components/ComposerLoader.tsx).
 
-import Composer from "@/components/Composer";
+import ComposerLoader from "@/components/ComposerLoader";
 
 export default function Home() {
   return (
@@ -11,7 +12,7 @@ export default function Home() {
         <h1 className="text-3xl font-semibold tracking-tight">Guitar Pattern</h1>
         <p className="text-stone-600">Classical guitar chord progressions and fingerpicking patterns.</p>
       </header>
-      <Composer />
+      <ComposerLoader />
     </main>
   );
 }

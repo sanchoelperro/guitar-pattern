@@ -83,6 +83,22 @@ spec disagree, this file wins (it records later decisions).
 - Sound generation is in `lib/synth.ts`; `lib/audioEngine.ts` stays pure math.
   `hooks/usePlayback.ts` wires it together; audio objects live in refs.
 
+## Persistence (localStorage)
+
+- `lib/storage.ts`: key `guitarPattern.composition` holds
+  `{ version: SAVE_VERSION, composition }`; key `guitarPattern.exportTitle`
+  holds the last export title. All storage access is try/catch.
+- Saved data is untrusted: `parseSavedComposition` validates field by field
+  (drops unknown chords/invalid notes, clamps BPM, defaults the rest) and
+  returns null for an unknown version. When the saved shape changes, bump
+  `SAVE_VERSION` and add an upgrade path for the old version; don't just
+  discard users' work.
+- The Composer is rendered in the browser only (`components/ComposerLoader.tsx`,
+  `dynamic(..., { ssr: false })`) so `useState(() => loadComposition() ?? DEFAULT)`
+  can read storage on the first render with no hydration mismatch and no
+  flash of defaults. Don't move storage reads into prerendered components.
+- Saving: `useEffect(() => saveComposition(composition), [composition])`.
+
 ## PDF export
 
 - No popup window. `components/PrintView.tsx` is always rendered but hidden

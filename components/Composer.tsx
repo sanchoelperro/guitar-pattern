@@ -15,24 +15,40 @@ import Transport from "@/components/Transport";
 import { useComposition } from "@/hooks/useComposition";
 import { usePlayback } from "@/hooks/usePlayback";
 import { MAX_PROGRESSION_LENGTH } from "@/lib/composition";
-import { cleanTitle, DEFAULT_TITLE, suggestedFileName } from "@/lib/exportTitle";
+import { cleanTitle, suggestedFileName } from "@/lib/exportTitle";
 import { printDocument } from "@/lib/printDocument";
+import { loadExportTitle, saveExportTitle } from "@/lib/storage";
 
 export default function Composer() {
-  const { composition, addChord, removeChordAt, clearProgression, setPattern, setBpm, setMode } =
+  const { composition, addChord, removeChordAt, clearProgression, setPattern, setBpm, setMode, reset } =
     useComposition();
   const playback = usePlayback(composition);
   const isFull = composition.progression.length >= MAX_PROGRESSION_LENGTH;
 
-  // Title and date shown on the printed sheet.
-  const [printInfo, setPrintInfo] = useState({ title: DEFAULT_TITLE, date: "" });
+  // Last export title (remembered across visits) and the export date, both
+  // shown on the printed sheet. Safe to read storage here: see ComposerLoader.
+  const [exportTitle, setExportTitle] = useState(() => loadExportTitle() ?? "");
+  const [exportDate, setExportDate] = useState("");
 
   function handleExport(rawTitle: string) {
     const title = cleanTitle(rawTitle);
     const date = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
     // Render the new title into the print view NOW, before the dialog opens.
-    flushSync(() => setPrintInfo({ title, date }));
+    flushSync(() => {
+      setExportTitle(title);
+      setExportDate(date);
+    });
+    saveExportTitle(title);
     printDocument(suggestedFileName(title));
+  }
+
+  function handleNewComposition() {
+    if (!window.confirm("Start a new composition? Your current one will be replaced.")) return;
+    playback.stop();
+    reset();
+    setExportTitle("");
+    setExportDate("");
+    saveExportTitle("");
   }
 
   return (
@@ -49,7 +65,16 @@ export default function Composer() {
             mode={composition.mode}
             onModeChange={setMode}
           />
-          <ExportButton onExport={handleExport} />
+          <div className="flex items-center gap-3">
+            <ExportButton onExport={handleExport} initialTitle={exportTitle} />
+            <button
+              type="button"
+              onClick={handleNewComposition}
+              className="text-sm text-stone-500 underline hover:text-stone-800"
+            >
+              New composition
+            </button>
+          </div>
         </div>
 
         <Section title="Chord palette">
@@ -84,8 +109,8 @@ export default function Composer() {
       </div>
 
       <PrintView
-        title={printInfo.title}
-        date={printInfo.date}
+        title={cleanTitle(exportTitle)}
+        date={exportDate}
         progression={composition.progression}
         pattern={composition.pattern}
       />

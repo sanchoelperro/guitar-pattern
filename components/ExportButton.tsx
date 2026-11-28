@@ -7,17 +7,22 @@ import { MAX_TITLE_LENGTH } from "@/lib/exportTitle";
 
 type ExportButtonProps = {
   onExport: (title: string) => void;
+  /** Pre-fills the prompt (the last title used). */
+  initialTitle?: string;
 };
 
-export default function ExportButton({ onExport }: ExportButtonProps) {
+export default function ExportButton({ onExport, initialTitle = "" }: ExportButtonProps) {
   const [isPrompting, setIsPrompting] = useState(false);
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(initialTitle);
 
   if (!isPrompting) {
     return (
       <button
         type="button"
-        onClick={() => setIsPrompting(true)}
+        onClick={() => {
+          setTitle(initialTitle); // start from the latest saved title
+          setIsPrompting(true);
+        }}
         className="rounded-md border border-stone-300 bg-white px-4 py-2 font-medium text-stone-800 hover:border-teal-600"
       >
         Export as PDF
