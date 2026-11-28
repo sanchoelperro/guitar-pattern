@@ -75,7 +75,8 @@ Commands: `npm run dev` (http://localhost:3000), `npm test`, `npm run lint`,
 - Add, remove or clear counts; the preset matching the current pattern is highlighted.
 
 ### Playback
-- **Synth** mode: plucked triangle-wave tones computed from the chord data.
+- **Guitar** mode: real nylon-string classical guitar recordings (see
+  Playback Engine). Strings ring until re-plucked or re-fretted.
 - **Click** mode: metronome only, ticking on the numbered counts, with a
   higher accent on count 1 of each chord.
 - BPM slider 40–200. Tempo, pattern and chord edits apply live while playing.
@@ -177,9 +178,22 @@ plus the fret number (`lib/audioEngine.ts`).
   `AudioContext.currentTime`, so a busy page never makes notes late. Each step's
   time is computed just before booking, so tempo changes apply to the next step.
   After a long pause (background tab) it skips ahead instead of bursting.
-- **Sounds** (`lib/synth.ts`): pluck = triangle wave, 5 ms attack, about 1.4 s
-  exponential decay; click = short sine tick (1000 Hz, accent 1500 Hz). Each
-  play session routes through its own gain node, faded out on Stop.
+- **Guitar sound** (`lib/guitarSampler.ts`, `lib/guitarSamples.ts`): 19 MP3
+  recordings E2-B4 of a Yamaha classical guitar (quartertone, Freesound,
+  CC BY 4.0, via tonejs-instruments; credited in the page footer and
+  `public/samples/guitar-nylon/CREDITS.md`). Each pitch plays the nearest
+  recording retuned by `playbackRate` (at most one semitone for our chords).
+  Leading MP3 silence is skipped so notes land on the beat.
+- **Expression** (`lib/expression.ts`): p louder than i/m/a, ±8 % random
+  loudness, notes of one count spread 8 ms per string from the bass up. One
+  voice rings per string; re-plucking it, or a chord change that moves its
+  fret, damps it in about 40 ms.
+- **Loading:** recordings download when the page opens and are decoded on the
+  first Play (button shows "Loading…"; clicking cancels). If loading fails,
+  Guitar mode uses a simple triangle tone and shows a notice.
+- **Output** (`lib/synth.ts`): each play session has an input bus (dry + a
+  generated ~1.2 s room reverb at low mix) into a master gain that Stop fades
+  out. Click = short sine tick (1000 Hz, accent 1500 Hz), dry.
 - The `AudioContext` is created on the first Play click (browser autoplay rules).
 - UI highlights are delayed to match the booked audio time.
 
@@ -225,7 +239,7 @@ app/
 components/
   ComposerLoader.tsx    client-only loader for Composer
   Composer.tsx          owns state, selected section, export; lays out the screen
-  Transport.tsx         Play/Stop, Synth/Click, BPM slider
+  Transport.tsx         Play/Stop (Loading…), Guitar/Click, BPM slider
   SectionBar.tsx        section tabs + selected-section controls
   ChordPalette.tsx      chord buttons
   ChordProgression.tsx  removable chord pills
@@ -239,7 +253,7 @@ components/
   PatternTable.tsx      pattern table for print
 hooks/
   useComposition.ts     composition state + actions, load/save
-  usePlayback.ts        scheduler + synth wiring, highlight position
+  usePlayback.ts        scheduler + sample loading, per-string voices, highlight position
 lib/                    pure logic (tested) unless noted
   chordData.ts          verified chord voicings (single source of truth)
   chordDiagram.ts       ChordShape → dots, barres, ○/×, base fret
@@ -251,14 +265,17 @@ lib/                    pure logic (tested) unless noted
   audioEngine.ts        frequency math
   playback.ts           timing, loop position, muted-string rule
   scheduler.ts          look-ahead scheduler
-  synth.ts              Web Audio pluck and click (browser)
+  guitarSamples.ts      pitch → nearest recording + playback rate
+  expression.ts         finger dynamics, beat spread, chord-change damping
+  guitarSampler.ts      fetch/decode/play recordings (browser) + leading-silence trim
+  synth.ts              output + reverb, click, fallback tone (browser)
   storage.ts            versioned save/load and validation
   exportTitle.ts        title cleanup, safe file name
   printDocument.ts      print with suggested file name (browser)
 types/index.ts          shared types
 ```
 
-Each pure `lib/*.ts` with logic has a `*.test.ts` beside it (113 tests).
+Each pure `lib/*.ts` with logic has a `*.test.ts` beside it (124 tests).
 
 ---
 
@@ -313,6 +330,7 @@ type CompositionState = {
 | 7A | localStorage persistence, remembered export title, New composition |
 | 7B | Multi-section compositions with repeats, save format v2 |
 | — | Pushed to GitHub and deployed to Vercel; user testing on the live site, feedback pending |
+| 8 | Real classical guitar sound: recorded samples, string damping, expression, reverb |
 
 ---
 
@@ -320,6 +338,7 @@ type CompositionState = {
 
 - [x] Deploy to Vercel
 - [ ] Improvements from the user's feedback on the live site
+- [x] Real classical guitar sound (feedback: synth didn't sound like a guitar)
 - [ ] Expand the chord library (7ths, sus2, sus4, add9, diminished, augmented);
       each voicing needs a cited source, and higher-position diagrams are already supported
 - [ ] Staff notation export using VexFlow

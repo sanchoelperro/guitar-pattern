@@ -98,12 +98,33 @@ always run git commands from this folder.
   section; after the last section it loops. Sections with no chords are
   skipped (`positionAt` in `lib/playback.ts`).
 - Metronome (Click mode) ticks on numbered counts, accent on count 1 of
-  each chord. Synth mode plays notes only.
+  each chord. Guitar mode (stored as `"synth"`; the label changed, the
+  saved value didn't) plays notes only.
 - Timing uses a look-ahead scheduler (`lib/scheduler.ts`): a 25 ms timer
   books steps up to 100 ms ahead on `AudioContext.currentTime`. Never use
   setInterval for note timing. UI highlights are delayed to match.
-- Sound generation is in `lib/synth.ts`; `lib/audioEngine.ts` stays pure math.
-  `hooks/usePlayback.ts` wires it together; audio objects live in refs.
+- Sound generation is in `lib/synth.ts` (output + reverb, click, fallback
+  tone) and `lib/guitarSampler.ts` (load/play recordings); `lib/audioEngine.ts`
+  stays pure math. `hooks/usePlayback.ts` wires it together; audio objects
+  live in refs.
+
+## Guitar sound (samples)
+
+- Guitar mode plays real nylon-guitar recordings: 19 MP3s (E2-B4) in
+  `public/samples/guitar-nylon/`, by quartertone (Freesound, CC BY 4.0), via
+  tonejs-instruments at a pinned commit. `CREDITS.md` there and the page
+  footer are the required attribution; keep both if the files change.
+- `lib/guitarSamples.ts`: pitch -> nearest recording + `playbackRate`
+  (2^(semitones/12)); ties go to the lower recording, out-of-range clamps.
+- `lib/expression.ts` (pure, `random` injected): p louder than i/m/a, ±8 %
+  variation, 8 ms spread per string low -> high, and `stringsToDamp` (strings
+  whose fret changes on a chord change). Tuning constants live there.
+- `usePlayback` keeps one ringing voice per string: re-plucking a string or a
+  chord change that moves its fret damps it (~40 ms). Decoded MP3s skip their
+  leading silence (`leadingSilenceSeconds`) so notes stay on the beat.
+- Bytes download on mount; decoding happens on the first Play (button shows
+  "Loading…", clicking cancels). If any file fails, the whole visit uses the
+  triangle fallback tone with a notice. Reverb is on notes only, not clicks.
 
 ## Persistence (localStorage)
 
@@ -157,7 +178,10 @@ always run git commands from this folder.
    (the popup failure in the prototype was an artifact-sandbox limit)
 7. localStorage persistence, then multi-section compositions
 
-All seven phases are complete. Remaining ideas from the spec's backlog:
+8. Real classical guitar sound: recorded samples, string damping, expression
+   (design and plan in `docs/superpowers/`)
+
+All eight phases are complete. Remaining ideas from the spec's backlog:
 expand the chord library (7ths, sus, dim, aug; needs cited voicings and
 higher-position diagrams), staff notation via VexFlow, JSON import/export,
 tap tempo, desktop packaging.
