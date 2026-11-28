@@ -2,7 +2,7 @@
 // actually sounds on a given chord. No Web Audio here (see lib/synth.ts).
 
 import { chordStringFrequency, fretToMidi, stringNumberToIndex } from "@/lib/audioEngine";
-import type { Beat, ChordShape, RightHandFinger, Section, StringNumber } from "@/types";
+import type { Beat, ChordShape, PlaybackMode, RightHandFinger, Section, StringNumber } from "@/types";
 
 /**
  * Seconds per pattern slot. Slots are eighth notes (counted 1 + 2 +),
@@ -51,6 +51,14 @@ export function positionAt(step: number, sections: Section[]): PlaybackPosition 
     remaining -= length;
   }
   return null; // unreachable: remaining < loopLength
+}
+
+/**
+ * Whether Play must wait for the guitar recordings. Only Guitar mode needs
+ * them; Click mode starts at once and the recordings load in the background.
+ */
+export function needsSamplesBeforeStart(mode: PlaybackMode, samplesReady: boolean): boolean {
+  return mode === "synth" && !samplesReady;
 }
 
 /** Metronome clicks on the numbered counts (slots 0, 2, 4 ...). */

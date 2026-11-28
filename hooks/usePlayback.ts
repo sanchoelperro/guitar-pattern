@@ -11,11 +11,12 @@ import { useEffect, useRef, useState } from "react";
 import { CHORDS } from "@/lib/chordData";
 import { hasAnyChords } from "@/lib/composition";
 import { noteGain, noteOffsets, stringsToDamp } from "@/lib/expression";
-import { decodeSamples, fetchSampleBytes, playSample, type Sample, type Voice } from "@/lib/guitarSampler";
+import { decodeSamples, fetchSampleBytes, playSample, retryOnce, type Sample, type Voice } from "@/lib/guitarSampler";
 import { nearestSample } from "@/lib/guitarSamples";
 import {
   isAccentSlot,
   isClickSlot,
+  needsSamplesBeforeStart,
   positionAt,
   resolveBeatNotes,
   slotDurationSeconds,
@@ -47,6 +48,7 @@ export function usePlayback(composition: CompositionState) {
 
   const sampleBytesRef = useRef<Promise<Map<number, ArrayBuffer>> | null>(null);
   const samplesRef = useRef<SampleState>(null);
+  const samplesLoadRef = useRef<Promise<Map<number, Sample> | "failed"> | null>(null);
   // Each load gets an id; Stop (or unmount) bumps it so a load that finishes
   // later knows it was cancelled and doesn't start playback.
   const loadIdRef = useRef(0);
@@ -67,7 +69,7 @@ export function usePlayback(composition: CompositionState) {
   // Start downloading the recordings right away (no AudioContext needed).
   useEffect(() => {
     const bytes = fetchSampleBytes();
-    bytes.catch(() => {}); // handled when Play awaits it; avoid an unhandled rejection
+    bytes.catch(() => {}); // handled (and retried) when Play loads; avoid an unhandled rejection
     sampleBytesRef.current = bytes;
   }, []);
 
@@ -87,13 +89,28 @@ export function usePlayback(composition: CompositionState) {
     setPosition(null);
   }
 
-  async function loadSamples(ctx: AudioContext): Promise<Map<number, Sample> | "failed"> {
-    try {
-      const bytes = await (sampleBytesRef.current ?? fetchSampleBytes());
-      return await decodeSamples(ctx, bytes);
-    } catch {
-      return "failed";
+  /**
+   * Loads the recordings for `ctx`, once: every caller shares the same
+   * promise (Guitar mode waits for it; Click mode starts it in the
+   * background). The page-load download is retried once if it failed.
+   */
+  function loadSamples(ctx: AudioContext): Promise<Map<number, Sample> | "failed"> {
+    if (samplesLoadRef.current === null) {
+      samplesLoadRef.current = (async () => {
+        try {
+          const bytes = await retryOnce(sampleBytesRef.current ?? fetchSampleBytes(), fetchSampleBytes);
+          return await decodeSamples(ctx, bytes);
+        } catch {
+          return "failed" as const;
+        }
+      })().then((samples) => {
+        if (audioContextRef.current !== ctx) return samples; // context was closed meanwhile
+        samplesRef.current = samples;
+        if (samples === "failed") setNotice(FALLBACK_NOTICE);
+        return samples;
+      });
     }
+    return samplesLoadRef.current;
   }
 
   function play() {
@@ -105,23 +122,24 @@ export function usePlayback(composition: CompositionState) {
     audioContextRef.current = ctx;
     void ctx.resume();
 
-    if (samplesRef.current !== null) {
+    if (!needsSamplesBeforeStart(compositionRef.current.mode, samplesRef.current !== null)) {
       startSession(ctx);
+      // Click mode: fetch the recordings in the background (no-op once loaded).
+      // Switching to Guitar before they're ready plays the simple tone meanwhile.
+      void loadSamples(ctx);
       return;
     }
 
-    // First Play: wait for the recordings, then start (unless Stop was pressed).
+    // Guitar mode, first Play: wait for the recordings, then start
+    // (unless Stop was pressed or every chord was removed meanwhile).
     const loadId = ++loadIdRef.current;
     loadingRef.current = true;
     setIsLoading(true);
-    void loadSamples(ctx).then((samples) => {
-      // Keep the decoded recordings even if this start was cancelled, so the
-      // next Play doesn't decode them again.
-      samplesRef.current = samples;
+    void loadSamples(ctx).then(() => {
       if (loadId !== loadIdRef.current) return; // cancelled (Stop, New composition, unmount)
-      if (samples === "failed") setNotice(FALLBACK_NOTICE);
       loadingRef.current = false;
       setIsLoading(false);
+      if (!hasAnyChords(compositionRef.current)) return;
       startSession(ctx);
     });
   }
@@ -208,14 +226,26 @@ export function usePlayback(composition: CompositionState) {
 
   // Like Dispose(): when the composer unmounts, stop timers and free the
   // audio device. The empty [] means "run setup once, clean up once".
+  // Everything is reset, not just closed: in development, Fast Refresh runs
+  // this cleanup but keeps the refs and state, and Play must still work after.
   useEffect(() => {
     const timers = highlightTimersRef.current;
     const loadId = loadIdRef;
     return () => {
       loadId.current++; // a load still in flight must not start playback
+      loadingRef.current = false;
       schedulerRef.current?.stop();
+      schedulerRef.current = null;
       for (const id of timers) clearTimeout(id);
+      timers.clear();
       void audioContextRef.current?.close();
+      audioContextRef.current = null;
+      outputRef.current = null;
+      samplesRef.current = null; // decoded for the closed context
+      samplesLoadRef.current = null;
+      setIsPlaying(false);
+      setIsLoading(false);
+      setPosition(null);
     };
   }, []);
 

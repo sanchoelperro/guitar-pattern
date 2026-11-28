@@ -53,12 +53,17 @@ export function createOutput(ctx: AudioContext): Output {
   return { input, master };
 }
 
+/** One impulse response per AudioContext (WeakMap: freed with the context). */
+const impulseResponses = new WeakMap<BaseAudioContext, AudioBuffer>();
+
 /**
  * A synthetic room impulse response: stereo noise that dies away
  * exponentially. Convolving with it adds a soft, natural-sounding room
- * without shipping an impulse-response file.
+ * without shipping an impulse-response file. Built once per context.
  */
-function roomImpulseResponse(ctx: AudioContext): AudioBuffer {
+export function roomImpulseResponse(ctx: BaseAudioContext): AudioBuffer {
+  const cached = impulseResponses.get(ctx);
+  if (cached) return cached;
   const length = Math.floor(ctx.sampleRate * REVERB_SECONDS);
   const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
   for (let channel = 0; channel < 2; channel++) {
@@ -67,6 +72,7 @@ function roomImpulseResponse(ctx: AudioContext): AudioBuffer {
       data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 3);
     }
   }
+  impulseResponses.set(ctx, buffer);
   return buffer;
 }
 

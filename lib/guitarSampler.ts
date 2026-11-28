@@ -43,6 +43,19 @@ export async function fetchSampleBytes(): Promise<Map<number, ArrayBuffer>> {
   return new Map(entries);
 }
 
+/**
+ * Awaits `first`; if it failed, tries once more with `retry`. Used for the
+ * page-load download: a brief network glitch then doesn't cost the guitar
+ * sound for the whole visit.
+ */
+export async function retryOnce<T>(first: Promise<T>, retry: () => Promise<T>): Promise<T> {
+  try {
+    return await first;
+  } catch {
+    return retry();
+  }
+}
+
 /** A decoded recording plus where its sound actually starts. */
 export type Sample = { buffer: AudioBuffer; startOffset: number };
 

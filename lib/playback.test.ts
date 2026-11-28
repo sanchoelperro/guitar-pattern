@@ -5,6 +5,7 @@ import {
   isAccentSlot,
   isClickSlot,
   lowestSoundingString,
+  needsSamplesBeforeStart,
   positionAt,
   resolveBeatNotes,
   slotDurationSeconds,
@@ -98,5 +99,13 @@ describe("resolveBeatNotes", () => {
       { stringNumber: 6, finger: "p" },
     ]);
     expect(notes.map((n) => n.stringNumber)).toEqual([4]);
+  });
+});
+
+describe("needsSamplesBeforeStart", () => {
+  it("only Guitar mode waits for recordings that aren't loaded yet", () => {
+    expect(needsSamplesBeforeStart("synth", false)).toBe(true);
+    expect(needsSamplesBeforeStart("synth", true)).toBe(false);
+    expect(needsSamplesBeforeStart("metro", false)).toBe(false); // Click mode starts at once
   });
 });

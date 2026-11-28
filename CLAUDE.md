@@ -122,9 +122,15 @@ always run git commands from this folder.
 - `usePlayback` keeps one ringing voice per string: re-plucking a string or a
   chord change that moves its fret damps it (~40 ms). Decoded MP3s skip their
   leading silence (`leadingSilenceSeconds`) so notes stay on the beat.
-- Bytes download on mount; decoding happens on the first Play (button shows
-  "Loading…", disabled). If any file fails, the whole visit uses the
-  triangle fallback tone with a notice. Reverb is on notes only, not clicks.
+- Bytes download on mount; decoding happens on the first Play, once per
+  AudioContext (one shared promise). In Guitar mode the button shows
+  "Loading…" (disabled) until then; Click mode starts at once and loads in
+  the background (`needsSamplesBeforeStart`). A failed download is retried
+  once (`retryOnce`); if that fails too, the whole visit uses the triangle
+  fallback tone with a notice. Reverb is on notes only, not clicks; its
+  impulse response is built once per context.
+- The unmount cleanup resets every audio ref and state, so Fast Refresh in
+  development leaves Play working.
 
 ## Persistence (localStorage)
 
