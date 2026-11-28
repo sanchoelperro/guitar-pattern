@@ -13,6 +13,18 @@ export default function Home() {
         <p className="text-stone-600">Classical guitar chord progressions and fingerpicking patterns.</p>
       </header>
       <ComposerLoader />
+      {/* Required attribution for the CC BY 4.0 recordings (see public/samples/guitar-nylon/CREDITS.md). */}
+      <footer className="text-xs text-stone-500 print:hidden">
+        Guitar samples:{" "}
+        <a href="https://freesound.org/people/quartertone/packs/11573/" className="underline hover:text-stone-800">
+          quartertone (Freesound)
+        </a>
+        ,{" "}
+        <a href="https://creativecommons.org/licenses/by/4.0/" className="underline hover:text-stone-800">
+          CC BY 4.0
+        </a>
+        , via tonejs-instruments
+      </footer>
     </main>
   );
 }
