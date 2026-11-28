@@ -15,6 +15,7 @@ use by a classical guitarist. Two modes of use:
 - **Practice mode**: play along on a real guitar with a metronome click.
 
 **Repo:** https://github.com/sanchoelperro/guitar-pattern (branch `main`)
+**Live:** deployed on Vercel (auto-deploys from `main`); tested by the user 2026-11-27.
 
 ---
 
@@ -28,7 +29,7 @@ use by a classical guitarist. Two modes of use:
 | Tests | Vitest 5, unit tests for pure `lib/` code (`npm test`) |
 | Audio | Web Audio API, no library |
 | Diagrams | HTML Canvas, no library |
-| Deployment | Vercel (planned; import the GitHub repo) |
+| Deployment | Vercel, deployed from the GitHub repo; every push to `main` redeploys |
 | Future | Desktop packaging (Electron or Tauri) |
 
 No backend, no database, no extra UI libraries. Fully client-side. Work is
@@ -311,12 +312,14 @@ type CompositionState = {
 | 6 | PDF export via print view + `window.print()`, title prompt |
 | 7A | localStorage persistence, remembered export title, New composition |
 | 7B | Multi-section compositions with repeats, save format v2 |
+| — | Pushed to GitHub and deployed to Vercel; user testing on the live site, feedback pending |
 
 ---
 
 ## Backlog
 
-- [ ] Deploy to Vercel
+- [x] Deploy to Vercel
+- [ ] Improvements from the user's feedback on the live site
 - [ ] Expand the chord library (7ths, sus2, sus4, add9, diminished, augmented);
       each voicing needs a cited source, and higher-position diagrams are already supported
 - [ ] Staff notation export using VexFlow
