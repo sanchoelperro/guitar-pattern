@@ -1,4 +1,6 @@
-// Web Audio sound generation: a plucked-string tone and a metronome click.
+// Web Audio sound generation: the session output (with a small room
+// reverb), the metronome click, and a simple plucked tone used as a fallback
+// when the guitar recordings can't load (see lib/guitarSampler.ts).
 // Every sound is booked at an exact `time` on the AudioContext clock
 // (see lib/scheduler.ts for why).
 
@@ -15,25 +17,60 @@ const CLICK_DECAY = 0.03; // seconds
 /** Silence floor for exponential ramps (they can't reach exactly 0). */
 const SILENT = 0.0001;
 
+/** Reverb: a generated ~1.2 s room, mixed in quietly. */
+const REVERB_SECONDS = 1.2;
+const REVERB_MIX = 0.15;
+
 /**
- * Creates a master volume node for one play session. Everything is routed
- * through it so Stop can fade out notes that are already ringing or booked.
+ * One play session's output. Notes go to `input` (dry + reverb); clicks go
+ * straight to `master`. Everything ends at `master`, so Stop can fade out
+ * notes that are ringing or booked, including the reverb tail.
  */
-export function createOutput(ctx: AudioContext): GainNode {
-  const output = ctx.createGain();
-  output.connect(ctx.destination);
-  return output;
+export type Output = { input: GainNode; master: GainNode };
+
+export function createOutput(ctx: AudioContext): Output {
+  const master = ctx.createGain();
+  master.connect(ctx.destination);
+
+  const input = ctx.createGain();
+  input.connect(master); // dry
+
+  const reverb = ctx.createConvolver();
+  reverb.buffer = roomImpulseResponse(ctx);
+  const wet = ctx.createGain();
+  wet.gain.value = REVERB_MIX;
+  input.connect(reverb).connect(wet).connect(master);
+
+  return { input, master };
+}
+
+/**
+ * A synthetic room impulse response: stereo noise that dies away
+ * exponentially. Convolving with it adds a soft, natural-sounding room
+ * without shipping an impulse-response file.
+ */
+function roomImpulseResponse(ctx: AudioContext): AudioBuffer {
+  const length = Math.floor(ctx.sampleRate * REVERB_SECONDS);
+  const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
+  for (let channel = 0; channel < 2; channel++) {
+    const data = buffer.getChannelData(channel);
+    for (let i = 0; i < length; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 3);
+    }
+  }
+  return buffer;
 }
 
 /** Quick fade-out (avoids a click), then disconnects the session's output. */
-export function fadeOutAndDisconnect(ctx: AudioContext, output: GainNode): void {
+export function fadeOutAndDisconnect(ctx: AudioContext, output: Output): void {
   const now = ctx.currentTime;
-  output.gain.setValueAtTime(output.gain.value, now);
-  output.gain.linearRampToValueAtTime(0, now + 0.05);
-  setTimeout(() => output.disconnect(), 100);
+  const { master } = output;
+  master.gain.setValueAtTime(master.gain.value, now);
+  master.gain.linearRampToValueAtTime(0, now + 0.05);
+  setTimeout(() => master.disconnect(), 100);
 }
 
-/** A plucked note: triangle wave, fast attack, exponential decay. */
+/** Fallback plucked note: triangle wave, fast attack, exponential decay. */
 export function playPluck(ctx: AudioContext, output: AudioNode, frequency: number, time: number): void {
   const oscillator = ctx.createOscillator();
   const envelope = ctx.createGain();

@@ -14,7 +14,7 @@ import {
   type PlaybackPosition,
 } from "@/lib/playback";
 import { createScheduler, type Scheduler } from "@/lib/scheduler";
-import { createOutput, fadeOutAndDisconnect, playClick, playPluck } from "@/lib/synth";
+import { createOutput, fadeOutAndDisconnect, playClick, playPluck, type Output } from "@/lib/synth";
 import type { CompositionState } from "@/types";
 
 /** Small delay before the first note so it's never booked in the past. */
@@ -25,7 +25,7 @@ export function usePlayback(composition: CompositionState) {
   const [position, setPosition] = useState<PlaybackPosition | null>(null);
 
   const audioContextRef = useRef<AudioContext | null>(null);
-  const outputRef = useRef<GainNode | null>(null);
+  const outputRef = useRef<Output | null>(null);
   const schedulerRef = useRef<Scheduler | null>(null);
   const highlightTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
 
@@ -70,10 +70,10 @@ export function usePlayback(composition: CompositionState) {
       if (mode === "synth") {
         const chord = CHORDS[section.progression[pos.chordIndex]];
         for (const note of resolveBeatNotes(chord, section.pattern[pos.beatIndex])) {
-          playPluck(ctx, output, note.frequency, time);
+          playPluck(ctx, output.input, note.frequency, time);
         }
       } else if (isClickSlot(pos.beatIndex)) {
-        playClick(ctx, output, time, isAccentSlot(pos.beatIndex));
+        playClick(ctx, output.master, time, isAccentSlot(pos.beatIndex));
       }
 
       // The sound is booked ahead of time; delay the highlight to match it.
