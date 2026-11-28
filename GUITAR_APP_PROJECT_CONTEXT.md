@@ -1,6 +1,6 @@
 # Guitar Composition App — Project Context
 
-> Updated 2026-11-27 after all seven build phases. This file describes the app
+> Updated 2026-11-28 after phase 8 (real guitar sound). This file describes the app
 > **as built**. The original prototype spec (Next.js 15, setInterval playback,
 > popup PDF, unverified chord voicings) is in git history; the decisions below
 > replace it. Working agreements for coding sessions live in `CLAUDE.md`.
@@ -15,7 +15,8 @@ use by a classical guitarist. Two modes of use:
 - **Practice mode**: play along on a real guitar with a metronome click.
 
 **Repo:** https://github.com/sanchoelperro/guitar-pattern (branch `main`)
-**Live:** deployed on Vercel (auto-deploys from `main`); tested by the user 2026-11-27.
+**Live:** deployed on Vercel (auto-deploys from `main`); tested by the user
+2026-11-27, and the guitar sound on 2026-11-28.
 
 ---
 
@@ -27,7 +28,7 @@ use by a classical guitarist. Two modes of use:
 | Styling | Tailwind CSS 4.3, CSS-first (`@import "tailwindcss"`) via `@tailwindcss/postcss` |
 | Linting | ESLint 9 flat config (`npm run lint`) |
 | Tests | Vitest 5, unit tests for pure `lib/` code (`npm test`) |
-| Audio | Web Audio API, no library |
+| Audio | Web Audio API, no library; real nylon-guitar MP3 samples in `public/` |
 | Diagrams | HTML Canvas, no library |
 | Deployment | Vercel, deployed from the GitHub repo; every push to `main` redeploys |
 | Future | Desktop packaging (Electron or Tauri) |
@@ -195,7 +196,8 @@ plus the fret number (`lib/audioEngine.ts`).
   simple triangle tone and shows a notice.
 - **Output** (`lib/synth.ts`): each play session has an input bus (dry + a
   generated ~1.2 s room reverb at low mix) into a master gain that Stop fades
-  out, then a limiter so full chords never clip. Click = short sine tick (1000 Hz, accent 1500 Hz), dry.
+  out, then a limiter so full chords never clip. Click = short sine tick
+  (1000 Hz, accent 1500 Hz), dry.
 - The `AudioContext` is created on the first Play click (browser autoplay rules).
 - UI highlights are delayed to match the booked audio time.
 
@@ -236,7 +238,7 @@ plus the fret number (`lib/audioEngine.ts`).
 ```
 app/
   layout.tsx            root layout, fonts, metadata
-  page.tsx              header + ComposerLoader
+  page.tsx              header + ComposerLoader + sample credit footer
   globals.css           Tailwind import, theme fonts, print CSS
 components/
   ComposerLoader.tsx    client-only loader for Composer
@@ -265,7 +267,7 @@ lib/                    pure logic (tested) unless noted
   composition.ts        defaults, per-section chord/pattern edits, BPM, mode
   sections.ts           add/rename/repeats/duplicate/move/delete sections
   audioEngine.ts        frequency math
-  playback.ts           timing, loop position, muted-string rule
+  playback.ts           timing, loop position, muted-string rule, when Play waits for samples
   scheduler.ts          look-ahead scheduler
   guitarSamples.ts      pitch → nearest recording + playback rate
   expression.ts         finger dynamics, beat spread, chord-change damping
@@ -300,7 +302,7 @@ type Note = { stringNumber: StringNumber; finger: RightHandFinger };
 type Beat = Note[];      // several notes = plucked together
 type Pattern = Beat[];
 
-type PlaybackMode = 'synth' | 'metro';
+type PlaybackMode = 'synth' | 'metro';  // 'synth' is shown as "Guitar" (kept for saved data)
 
 type Section = {
   id: string;            // stable identity (React keys, selection)
@@ -331,16 +333,18 @@ type CompositionState = {
 | 6 | PDF export via print view + `window.print()`, title prompt |
 | 7A | localStorage persistence, remembered export title, New composition |
 | 7B | Multi-section compositions with repeats, save format v2 |
-| — | Pushed to GitHub and deployed to Vercel; user testing on the live site, feedback pending |
-| 8 | Real classical guitar sound: recorded samples, string damping, expression, reverb |
+| — | Pushed to GitHub and deployed to Vercel; user tested the live site |
+| 8 | Real classical guitar sound: recorded samples, string damping, expression, reverb, limiter; then review polish (Click mode doesn't wait for samples, download retry, cached reverb). Design and plan in `docs/superpowers/` |
 
 ---
 
 ## Backlog
 
 - [x] Deploy to Vercel
-- [ ] Improvements from the user's feedback on the live site
-- [x] Real classical guitar sound (feedback: synth didn't sound like a guitar)
+- [x] Real classical guitar sound (user feedback: the synth didn't sound like a guitar)
+- [ ] Further improvements from the user's feedback on the live site
+- [ ] Richer guitar samples if ever needed: the original quartertone recordings
+      have 5 loudness layers and per-string recordings (more work, larger files)
 - [ ] Expand the chord library (7ths, sus2, sus4, add9, diminished, augmented);
       each voicing needs a cited source, and higher-position diagrams are already supported
 - [ ] Staff notation export using VexFlow
@@ -354,4 +358,6 @@ type CompositionState = {
 
 Read `CLAUDE.md` first: it holds the working agreements (explain React concepts
 with C# analogies, one phase at a time, small files, cited chord sources,
-tests + lint + build before committing) and the data conventions.
+tests + lint + build before committing) and the data conventions. For the
+guitar sound's reasoning (why recordings, which source, the licence), see
+`docs/superpowers/specs/2026-11-28-real-guitar-sound-design.md`.
