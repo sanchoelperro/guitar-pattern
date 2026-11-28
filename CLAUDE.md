@@ -10,8 +10,14 @@ fingerpicking pattern (string numbers + p/i/m/a), hear it played back
 (synth or metronome click), and export a MelBay-style PDF via the browser's
 print dialog.
 
-The original spec is `GUITAR_APP_PROJECT_CONTEXT.md`. Where this file and the
-spec disagree, this file wins (it records later decisions).
+`GUITAR_APP_PROJECT_CONTEXT.md` is the up-to-date project overview (features,
+verified chord table, playback/export/persistence design, structure, backlog).
+Keep it in sync when a feature or decision changes. This file holds the
+working agreements and conventions.
+
+Repo: https://github.com/sanchoelperro/guitar-pattern (branch `main`, remote
+`origin`). This repo is nested inside another git repo at `C:\Projects`;
+always run git commands from this folder.
 
 ## Tech stack (actual versions)
 
@@ -45,8 +51,8 @@ spec disagree, this file wins (it records later decisions).
   rather than memory, and report what was found.
 - Windows laptop. If `npm install` fails with an SSL error, tell the user;
   do not change npm config.
-- Commit at the end of each phase with a clear message. Never push (the user
-  adds the remote later).
+- Commit at the end of each phase with a clear message. Push to GitHub only
+  when the user asks.
 - Run `npm test`, `npm run lint` and `npm run build` before declaring a phase
   done. Keep logic in pure `lib/` functions (state in, new state out) so it
   can be tested; components stay thin.

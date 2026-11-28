@@ -1,325 +1,333 @@
 # Guitar Composition App — Project Context
 
+> Updated 2026-11-27 after all seven build phases. This file describes the app
+> **as built**. The original prototype spec (Next.js 15, setInterval playback,
+> popup PDF, unverified chord voicings) is in git history; the decisions below
+> replace it. Working agreements for coding sessions live in `CLAUDE.md`.
+
 ## Overview
 
-A standalone web application for composing and experimenting with classical guitar fingerpicking patterns against chord progressions. Built for personal use by a classical guitarist. The app serves two modes: a **composing sandbox** (build progressions and patterns, hear them played back) and a **practice mode** (play along in real time using a metronome click).
+A standalone web application for composing and experimenting with classical
+guitar fingerpicking patterns against chord progressions. Built for personal
+use by a classical guitarist. Two modes of use:
+
+- **Composing sandbox**: build sections with progressions and patterns, hear them played back.
+- **Practice mode**: play along on a real guitar with a metronome click.
+
+**Repo:** https://github.com/sanchoelperro/guitar-pattern (branch `main`)
 
 ---
 
-## Tech Stack
+## Tech Stack (actual versions)
 
 | Layer | Choice |
 |---|---|
-| Framework | Next.js 15 (App Router, TypeScript strict mode) |
-| Styling | Tailwind CSS v4 |
-| Deployment | Vercel |
-| Repo | New standalone GitHub repo (personal account: `sanchoelperro`) |
-| Editor | Cursor |
-| Future | Desktop packaging (Electron or Tauri) — later phase |
+| Framework | Next.js 16.4.6, App Router, React 19.3, TypeScript strict mode |
+| Styling | Tailwind CSS 4.3, CSS-first (`@import "tailwindcss"`) via `@tailwindcss/postcss` |
+| Linting | ESLint 9 flat config (`npm run lint`) |
+| Tests | Vitest 5, unit tests for pure `lib/` code (`npm test`) |
+| Audio | Web Audio API, no library |
+| Diagrams | HTML Canvas, no library |
+| Deployment | Vercel (planned; import the GitHub repo) |
+| Future | Desktop packaging (Electron or Tauri) |
 
-No backend, no database. This is a fully client-side app. PDF export uses the browser's built-in print-to-PDF.
+No backend, no database, no extra UI libraries. Fully client-side. Work is
+saved in the browser's localStorage. PDF export uses the browser's print dialog.
+
+Commands: `npm run dev` (http://localhost:3000), `npm test`, `npm run lint`,
+`npm run build`.
 
 ---
 
-## Completed Decisions (Brainstorm Summary)
+## Features
 
-### Chord Input
-- Click/select from a chord palette grid (no typing)
-- Start with basic major and minor triads only
-- Expandable over time to 7ths, sus, diminished, etc.
+### Composition structure
+- A composition is a list of **sections** (Intro, Verse, Chorus …), plus a
+  shared BPM and playback mode.
+- Each section has its own **name, chord progression, fingerpicking pattern
+  and repeat count** (1–8). Limits: 12 sections, 16 chords per section,
+  16 counts per pattern.
+- Section tabs: add, rename, set repeats, move left/right, duplicate, delete
+  (never the last one; asks before deleting a section that has chords).
 
-### Chord Diagrams
-- Classic 6-string fretboard grid (like a guitar book)
-- Shows finger numbers (1–4) as dots on frets
-- Open strings shown as ○ above nut
-- Muted strings shown as × above nut
-- Right-hand p/i/m/a notation follows MelBay convention
+### Chord input
+- Click chords in a palette (major row, minor row) to append them to the
+  selected section's progression; remove with × on each pill, or Clear.
+- Library: **C, D, E, F, G, A** (major) and **Am, Em, Dm, Bm** (minor).
 
-### Fingerpicking Pattern System
-- Follows **MelBay notation rules** (from published reference):
-  - Each column = one count (1, +, 2, +, 3, +, 4, +)
-  - Top of column = string number (6=low E, 5=A, 4=D, 3=G, 2=B, 1=high e)
-  - Below = finger letter in bold (p, i, m, a)
-  - Multiple items in same column = **plucked simultaneously** (e.g. `51` / `pa`)
-  - We use **p** instead of T (thumb) and **a** instead of R (ring) to align with pima convention
-- Two input modes:
-  1. **Preset library** — common classical patterns selectable in one click
-  2. **Custom editor** — a string × finger grid where each cell toggles a finger assignment per string per beat
+### Chord diagrams
+- Classic 6-string grid drawn on canvas: dots with left-hand finger numbers
+  (1–4), ○ open, × muted, thick nut line.
+- **Barres are derived from the data**: the same finger on several strings at
+  the same fret draws one bar (small F, Bm).
+- Chords above fret 4 would start lower on the neck with a "5fr"-style label
+  and no nut (supported, unused by the current library).
+
+### Fingerpicking patterns (MelBay notation)
+- Each column = one count (1, +, 2, +, …); top = string number
+  (6 = low E … 1 = high e), below = right-hand finger in bold.
+- Several notes in one column = plucked together (e.g. `61` / `pa`).
+- **p** = thumb, **i** = index, **m** = middle, **a** = ring (pima, not T/R).
+- Input: six **presets** in one click, or the **string × finger grid** for the
+  selected count. Rule: within one count a string is plucked by at most one
+  finger, and a finger plucks at most one string (assigning a finger moves it).
+- Add, remove or clear counts; the preset matching the current pattern is highlighted.
 
 ### Playback
-- **Synth mode** — synthesized triangle-wave guitar tones, notes derived from chord + string/fret data
-- **Click mode** — metronome only (for playing along on real guitar)
-- BPM slider (range 40–200)
-
-### Composition Structure
-- **Single loop** — one progression + one pattern repeating
-- **Multi-section** — chain sections (Intro, Verse, Chorus, etc.) — **future phase**
+- **Synth** mode: plucked triangle-wave tones computed from the chord data.
+- **Click** mode: metronome only, ticking on the numbered counts, with a
+  higher accent on count 1 of each chord.
+- BPM slider 40–200. Tempo, pattern and chord edits apply live while playing.
+- The playing section tab shows ▶; the playing chord pill and count are
+  highlighted when that section is on screen.
 
 ### Export
-- **PDF only** — MelBay-style formatted document
-- On export click: prompt user for composition title → title becomes both the document heading and the suggested filename
-- PDF contains: title, chord progression pills, chord diagrams (rendered from canvas → image), MelBay pattern table, p/i/m/a legend, footer
-- No BPM on PDF (decided against)
-- Uses browser print dialog → "Save as PDF"
+- **PDF only**, MelBay-style sheet, via the browser's print dialog ("Save as PDF").
+- Export button opens an inline title prompt (max 60 chars). The title is the
+  sheet heading and the suggested file name (Windows-unsafe characters replaced).
+- Sheet: title, form line (e.g. "Verse ×2 → Chorus") when there are several
+  sections, chord diagrams (each chord once), then each section's chord pills
+  and pattern table, the p/i/m/a and string legend, and a footer with the date.
+- No BPM on the sheet (decided).
 
-### Future Phase
-- Staff notation export using **VexFlow** (deferred — complex, better suited to Next.js migration)
-- Multi-section composition structure
-- Desktop packaging
-
----
-
-## Current Chord Library (Basic Major & Minor)
-
-```
-C, D, E, F, G, A        ← major
-Am, Em, Dm, Bm          ← minor
-```
-
-### Chord Finger Positions (left hand)
-
-Each entry: `[fingerNumber, stringName, fretNumber]`
-
-```javascript
-const CHORD_DATA = {
-  C:  { fingers:[[1,'B',1],[2,'D',2],[3,'A',3]], open:['E','G'], muted:[] },
-  D:  { fingers:[[1,'e',2],[1,'B',2],[2,'G',3],[3,'D',0]], open:[], muted:['A','E'] },
-  E:  { fingers:[[1,'G',1],[2,'A',2],[3,'D',2]], open:['e','B','E'], muted:[] },
-  F:  { fingers:[[1,'e',1],[1,'B',1],[2,'G',2],[3,'D',3],[4,'A',3],[1,'E',1]], open:[], muted:[] },
-  G:  { fingers:[[2,'A',2],[3,'E',3],[4,'e',3]], open:['B','G','D'], muted:[] },
-  A:  { fingers:[[1,'B',2],[2,'D',2],[3,'G',2]], open:['e','A','E'], muted:[] },
-  Am: { fingers:[[1,'B',1],[2,'D',2],[3,'A',2]], open:['e','G','E'], muted:[] },
-  Em: { fingers:[[1,'A',2],[2,'D',2]], open:['e','B','G','E'], muted:[] },
-  Dm: { fingers:[[1,'e',1],[2,'G',2],[3,'D',3],[1,'B',1]], open:[], muted:['A','E'] },
-  Bm: { fingers:[[1,'e',2],[1,'B',2],[2,'A',2],[3,'D',3],[3,'G',4],[4,'e',4]], open:[], muted:['E'] },
-};
-```
-
-### Chord Note Frequencies (right hand playback)
-
-Used to map string → actual note for audio synthesis.
-
-```javascript
-const CHORD_NOTES = {
-  C:  [{s:'A',f:3},{s:'D',f:2},{s:'G',f:0},{s:'B',f:1},{s:'e',f:0}],
-  D:  [{s:'D',f:0},{s:'G',f:2},{s:'B',f:3},{s:'e',f:2}],
-  E:  [{s:'E',f:0},{s:'A',f:2},{s:'D',f:2},{s:'G',f:1},{s:'B',f:0},{s:'e',f:0}],
-  F:  [{s:'E',f:1},{s:'A',f:3},{s:'D',f:3},{s:'G',f:2},{s:'B',f:1},{s:'e',f:1}],
-  G:  [{s:'E',f:3},{s:'A',f:2},{s:'D',f:0},{s:'G',f:0},{s:'B',f:0},{s:'e',f:3}],
-  A:  [{s:'A',f:0},{s:'D',f:2},{s:'G',f:2},{s:'B',f:2},{s:'e',f:0}],
-  Am: [{s:'A',f:0},{s:'D',f:2},{s:'G',f:2},{s:'B',f:1},{s:'e',f:0}],
-  Em: [{s:'E',f:0},{s:'A',f:2},{s:'D',f:2},{s:'G',f:0},{s:'B',f:0},{s:'e',f:0}],
-  Dm: [{s:'D',f:0},{s:'G',f:2},{s:'B',f:3},{s:'e',f:1}],
-  Bm: [{s:'A',f:2},{s:'D',f:4},{s:'G',f:4},{s:'B',f:3},{s:'e',f:2}],
-};
-```
+### Persistence
+- The composition and the last export title are saved to localStorage on
+  every change and restored on load. "New composition" resets (with a confirmation).
 
 ---
 
-## Preset Fingerpicking Patterns
+## Chord Library (verified)
 
-Each beat is an array of `{s: stringNumber, f: fingerLetter}` objects. Multiple objects in one beat = simultaneous pluck.
+Single source of truth per chord in `lib/chordData.ts`: six fret values and
+six left-hand fingers, ordered **low E → high e**. `null` = muted, `0` = open.
+The diagram and the audio are both derived from this; nothing else stores chord shapes.
 
-```javascript
-const PRESETS = [
-  { name: 'p-i-m-a',  beats: [ [{s:5,f:'p'}],[{s:2,f:'i'}],[{s:3,f:'m'}],[{s:1,f:'a'}] ] },
-  { name: 'p-i-m-i',  beats: [ [{s:5,f:'p'}],[{s:2,f:'i'}],[{s:3,f:'m'}],[{s:2,f:'i'}] ] },
-  { name: 'pi-m-a-m', beats: [ [{s:6,f:'p'},{s:2,f:'i'}],[{s:3,f:'m'}],[{s:1,f:'a'}],[{s:3,f:'m'}] ] },
-  { name: 'Waltz',    beats: [ [{s:5,f:'p'}],[{s:2,f:'i'}],[{s:3,f:'m'}],[{s:5,f:'p'}],[{s:3,f:'m'}],[{s:2,f:'i'}] ] },
-  { name: 'Arpegg.',  beats: [ [{s:6,f:'p'}],[{s:3,f:'i'}],[{s:2,f:'m'}],[{s:1,f:'a'}],[{s:2,f:'m'}],[{s:3,f:'i'}] ] },
-  { name: 'pa-i-m-i', beats: [ [{s:6,f:'p'},{s:1,f:'a'}],[{s:3,f:'i'}],[{s:2,f:'m'}],[{s:3,f:'i'}] ] },
-];
-```
+| Chord | Frets (E A D G B e) | Fingers | Notes |
+|---|---|---|---|
+| C  | x 3 2 0 1 0 | – 3 2 – 1 – | |
+| D  | x x 0 2 3 2 | – – – 1 3 2 | |
+| E  | 0 2 2 1 0 0 | – 2 3 1 – – | |
+| F  | x x 3 2 1 1 | – – 3 2 1 1 | small F (classical); finger 1 mini-barre on B + e |
+| G  | 3 2 0 0 0 3 | 3 2 – – – 4 | "3-2-4" fingering, moves easily to C |
+| A  | x 0 2 2 2 0 | – – 1 2 3 – | |
+| Am | x 0 2 2 1 0 | – – 2 3 1 – | |
+| Em | 0 2 2 0 0 0 | – 1 2 – – – | |
+| Dm | x x 0 2 3 1 | – – – 2 3 1 | |
+| Bm | x 2 4 4 3 2 | – 1 3 4 2 1 | barre at fret 2, A string to high e |
+
+- Verified against Classical Guitar Shed, Guitar World, Tabs4Acoustic and
+  others (URLs cited in `lib/chordData.ts`). The prototype had errors in
+  C, D, A, Am, Dm, F and Bm (wrong strings, a finger "above the nut" on D,
+  low E open instead of muted).
+- `lib/chordData.test.ts` checks every voicing musically: only chord tones,
+  all three triad tones present, root as the lowest note, a finger on every
+  fretted string. **Don't change a voicing without a cited source.**
+
+---
+
+## Preset Patterns
+
+Defined in `lib/patternPresets.ts`. Classical convention: p = bass strings,
+i = string 3, m = string 2, a = string 1 (the prototype had i/m swapped in
+the first four presets).
+
+| Preset | Counts (string + finger) |
+|---|---|
+| p-i-m-a  | 5p · 3i · 2m · 1a |
+| p-i-m-i  | 5p · 3i · 2m · 3i |
+| pi-m-a-m | 6p+3i · 2m · 1a · 2m |
+| Waltz    | 5p · 3i · 2m · 5p · 2m · 3i |
+| Arpeggio | 6p · 3i · 2m · 1a · 2m · 3i |
+| pa-i-m-i | 6p+1a · 3i · 2m · 3i |
+
+**Muted strings in playback:** if a pattern plucks a string the chord mutes
+(C, A, Am, Bm mute string 6; D, Dm, F mute 5 and 6), **p** moves to the chord's
+lowest sounding string (its root), **i/m/a** on a muted string are skipped, and
+a string never sounds twice in one count (`resolveBeatNotes` in `lib/playback.ts`).
 
 ---
 
 ## String Reference
 
-| String number | Note | Description |
-|---|---|---|
-| 6 | E | Low E (thickest) |
-| 5 | A | |
-| 4 | D | |
-| 3 | G | |
-| 2 | B | |
-| 1 | e | High e (thinnest) |
+| String | Note | Open pitch | Description |
+|---|---|---|---|
+| 6 | E | E2 82.41 Hz | low E (thickest) |
+| 5 | A | A2 110 Hz | |
+| 4 | D | D3 146.83 Hz | |
+| 3 | G | G3 196 Hz | |
+| 2 | B | B3 246.94 Hz | |
+| 1 | e | E4 329.63 Hz | high e (thinnest) |
 
-```javascript
-const STRING_NAMES = { 6:'E', 5:'A', 4:'D', 3:'G', 2:'B', 1:'e' };
-const STRING_FREQS = { E:82.41, A:110, D:146.83, G:196, B:246.94, e:329.63 };
-const FRET_MULT = Math.pow(2, 1/12); // semitone multiplier
-// Note frequency = STRING_FREQS[stringName] * FRET_MULT^fretNumber
-```
+Frequencies are computed exactly from A4 = 440 Hz:
+`440 × 2^((midi − 69) / 12)`, with open-string MIDI numbers 40, 45, 50, 55, 59, 64
+plus the fret number (`lib/audioEngine.ts`).
 
 ---
 
-## Audio Engine
+## Playback Engine
 
-Uses the **Web Audio API** (`AudioContext`) — no external library needed.
-
-```javascript
-// Synthesized note (triangle wave, exponential decay)
-function playNote(freq, duration, gain = 0.2) {
-  const ctx = getAudioCtx();
-  const osc = ctx.createOscillator();
-  const g = ctx.createGain();
-  osc.connect(g); g.connect(ctx.destination);
-  osc.type = 'triangle';
-  osc.frequency.value = freq;
-  g.gain.setValueAtTime(gain, ctx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
-  osc.start(ctx.currentTime);
-  osc.stop(ctx.currentTime + duration);
-}
-
-// Metronome click (white noise burst)
-function playClick(accent = false) {
-  const ctx = getAudioCtx();
-  const buf = ctx.createBuffer(1, ctx.sampleRate * 0.05, ctx.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < d.length; i++)
-    d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.01));
-  const src = ctx.createBufferSource();
-  const g = ctx.createGain();
-  src.buffer = buf; src.connect(g); g.connect(ctx.destination);
-  g.gain.value = accent ? 0.6 : 0.3;
-  src.start();
-}
-```
-
-Playback loop uses `setInterval` at `(60 / bpm) * 1000` ms per beat. Each tick:
-1. Highlights the current beat slot in the UI
-2. Highlights the current chord in the progression
-3. Plays the beat notes (synth) or a click (metronome)
-4. Advances beat counter; wraps to next chord when beat count completes the pattern
-
----
-
-## Chord Diagram Rendering
-
-Uses **HTML Canvas API** — no external library.
-
-- Canvas size: 80×100px per diagram
-- 6 strings (vertical lines), 4 frets (horizontal lines)
-- Nut drawn as thick top line (1.5px)
-- Finger dots: filled teal circle with white finger number inside
-- Open strings: small open circle above nut
-- Muted strings: × above nut
-
-```javascript
-// String layout
-const strings = 6, frets = 4;
-const left = 14, top = 18, right = W - 8, bottom = H - 12;
-const stringWidth = (right - left) / (strings - 1);
-const fretHeight = (bottom - top) / frets;
-// Dot position: x = left + stringIndex * stringWidth
-//               y = top + (fretNumber - 0.5) * fretHeight
-```
+- **Timing model:** pattern slots are eighth notes (1 + 2 +); BPM counts the
+  numbered beats, so one slot = `60 / bpm / 2` seconds. Each chord lasts one
+  pass of its section's pattern; the progression plays `repeats` times; then
+  the next section; after the last section it loops. Sections without chords
+  are skipped.
+- **Look-ahead scheduler** (`lib/scheduler.ts`), not setInterval: a 25 ms
+  timer books every step due in the next 100 ms at exact times on
+  `AudioContext.currentTime`, so a busy page never makes notes late. Each step's
+  time is computed just before booking, so tempo changes apply to the next step.
+  After a long pause (background tab) it skips ahead instead of bursting.
+- **Sounds** (`lib/synth.ts`): pluck = triangle wave, 5 ms attack, about 1.4 s
+  exponential decay; click = short sine tick (1000 Hz, accent 1500 Hz). Each
+  play session routes through its own gain node, faded out on Stop.
+- The `AudioContext` is created on the first Play click (browser autoplay rules).
+- UI highlights are delayed to match the booked audio time.
 
 ---
 
 ## PDF Export
 
-Triggered by: Export button → title prompt dialog → "Generate PDF" button.
-
-Flow:
-1. User clicks "Export as PDF"
-2. Inline prompt appears asking for composition title (max 60 chars)
-3. On confirm: `generatePDF(title)` is called
-4. Function builds a full HTML document string containing:
-   - Title and subtitle
-   - Chord progression as styled pills
-   - Chord diagrams as `<img>` tags (canvas converted to data URL via `canvas.toDataURL()`)
-   - MelBay pattern table (string numbers row + finger letters row + count row)
-   - p/i/m/a legend
-   - Footer
-5. Opens in new window via `window.open()`, calls `window.print()` on load
-6. User selects "Save as PDF" in browser print dialog
-
-> **Note:** The PDF export does not work inside the Claude artifact sandbox due to popup restrictions. It will work correctly in a real Next.js app running locally or on Vercel.
+- No popup window. `components/PrintView.tsx` is always in the page but hidden
+  on screen (`hidden print:block`); the editor is `print:hidden`. The Export
+  button and a plain Ctrl+P both print the sheet.
+- Flow: title prompt → clean the title → render it into the print view
+  immediately (`flushSync`) → set `document.title` to the safe file name →
+  `window.print()` → restore the title on `afterprint`.
+- Chord diagrams print straight from canvas at 4× resolution; no image conversion.
+- Print CSS in `app/globals.css`: 15 mm `@page` margin, `print-color-adjust: exact`
+  so the teal pills and dots survive. Paper size follows the printer settings.
+- The prototype's popup failure was an artifact-sandbox limit; it doesn't apply here.
 
 ---
 
-## Suggested Next.js Project Structure
+## Persistence
+
+- localStorage keys: `guitarPattern.composition` → `{ version, composition }`,
+  and `guitarPattern.exportTitle`.
+- **Save format v2** (sections). v1 saves (single progression) are upgraded to
+  one section named "Main" on load.
+- Saved data is untrusted: it's validated field by field (unknown chords and
+  invalid notes dropped, BPM and repeats clamped, duplicate ids fixed,
+  defaults for anything unusable). Storage errors never break the app.
+- The composer renders in the browser only (`dynamic(..., { ssr: false })` in
+  `components/ComposerLoader.tsx`), so it can read storage on its first render
+  with no hydration mismatch and no flash of default content.
+
+---
+
+## Project Structure
 
 ```
-guitar-composition-app/
-├── app/
-│   ├── layout.tsx          ← root layout, metadata
-│   ├── page.tsx            ← main composition page
-│   └── globals.css         ← Tailwind base styles
-├── components/
-│   ├── ChordPalette.tsx     ← chord selection grid
-│   ├── ChordProgression.tsx ← selected chord pills with remove
-│   ├── ChordDiagram.tsx     ← single canvas chord diagram
-│   ├── ChordDiagramRow.tsx  ← row of unique chord diagrams
-│   ├── PatternEditor.tsx    ← preset selector + beat display + beat editor
-│   ├── BeatSlot.tsx         ← single beat column in pattern display
-│   ├── StringFingerGrid.tsx ← the string × finger editor grid
-│   ├── Transport.tsx        ← play/stop, synth/click toggle, BPM slider
-│   └── ExportButton.tsx     ← export button + title prompt + PDF generator
-├── hooks/
-│   ├── useAudio.ts          ← Web Audio API, playNote, playClick, playback loop
-│   └── useComposition.ts    ← state: progression, pattern, bpm, mode
-├── lib/
-│   ├── chordData.ts         ← CHORD_DATA, CHORD_NOTES constants
-│   ├── patternPresets.ts    ← PRESETS array
-│   ├── audioEngine.ts       ← frequency calculations, string/fret mappings
-│   └── pdfExport.ts         ← generatePDF(), diagramToDataURL()
-└── types/
-    └── index.ts             ← Note, Beat, Pattern, Chord types
+app/
+  layout.tsx            root layout, fonts, metadata
+  page.tsx              header + ComposerLoader
+  globals.css           Tailwind import, theme fonts, print CSS
+components/
+  ComposerLoader.tsx    client-only loader for Composer
+  Composer.tsx          owns state, selected section, export; lays out the screen
+  Transport.tsx         Play/Stop, Synth/Click, BPM slider
+  SectionBar.tsx        section tabs + selected-section controls
+  ChordPalette.tsx      chord buttons
+  ChordProgression.tsx  removable chord pills
+  ChordDiagram.tsx      one canvas diagram
+  ChordDiagramRow.tsx   diagrams for distinct chords
+  PatternEditor.tsx     presets, count slots, count controls
+  BeatSlot.tsx          one MelBay column
+  StringFingerGrid.tsx  string × finger editor for one count
+  ExportButton.tsx      export button + title prompt
+  PrintView.tsx         printed MelBay sheet
+  PatternTable.tsx      pattern table for print
+hooks/
+  useComposition.ts     composition state + actions, load/save
+  usePlayback.ts        scheduler + synth wiring, highlight position
+lib/                    pure logic (tested) unless noted
+  chordData.ts          verified chord voicings (single source of truth)
+  chordDiagram.ts       ChordShape → dots, barres, ○/×, base fret
+  patternPresets.ts     preset patterns
+  patternEditing.ts     toggle notes, add/remove/clear counts
+  counts.ts             1 + 2 + labels
+  composition.ts        defaults, per-section chord/pattern edits, BPM, mode
+  sections.ts           add/rename/repeats/duplicate/move/delete sections
+  audioEngine.ts        frequency math
+  playback.ts           timing, loop position, muted-string rule
+  scheduler.ts          look-ahead scheduler
+  synth.ts              Web Audio pluck and click (browser)
+  storage.ts            versioned save/load and validation
+  exportTitle.ts        title cleanup, safe file name
+  printDocument.ts      print with suggested file name (browser)
+types/index.ts          shared types
 ```
+
+Each pure `lib/*.ts` with logic has a `*.test.ts` beside it (113 tests).
 
 ---
 
 ## Key TypeScript Types
 
 ```typescript
-type Finger = 'p' | 'i' | 'm' | 'a';
-
-type Note = {
-  s: number;   // string number 1–6
-  f: Finger;   // finger
-};
-
-type Beat = Note[];  // multiple notes = simultaneous pluck
-
-type Pattern = Beat[];
+type StringNumber = 1 | 2 | 3 | 4 | 5 | 6;     // 6 = low E … 1 = high e
+type LeftHandFinger = 1 | 2 | 3 | 4;
+type RightHandFinger = 'p' | 'i' | 'm' | 'a';
 
 type ChordName = 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'Am' | 'Em' | 'Dm' | 'Bm';
 
+type ChordShape = {
+  name: ChordName;
+  frets: FretTuple;      // 6 × (number | null), low E → high e
+  fingers: FingerTuple;  // 6 × (LeftHandFinger | null)
+};
+
+type Note = { stringNumber: StringNumber; finger: RightHandFinger };
+type Beat = Note[];      // several notes = plucked together
+type Pattern = Beat[];
+
 type PlaybackMode = 'synth' | 'metro';
 
-type CompositionState = {
+type Section = {
+  id: string;            // stable identity (React keys, selection)
+  name: string;
   progression: ChordName[];
   pattern: Pattern;
-  bpm: number;
+  repeats: number;       // 1–8
+};
+
+type CompositionState = {
+  sections: Section[];
+  bpm: number;           // 40–200
   mode: PlaybackMode;
 };
 ```
 
 ---
 
-## Feature Backlog (Prioritized)
+## Build History
 
-### Phase 2 — Near term
-- [ ] Multi-section composition (Intro / Verse / Chorus / Outro)
-- [ ] Save composition to localStorage so work survives page refresh
-- [ ] Composition title shown in app header (not just on export)
-- [ ] Expand chord library (7ths, sus2, sus4, add9, diminished, augmented)
-
-### Phase 3 — Later
-- [ ] Staff notation export using VexFlow
-- [ ] Desktop packaging (Electron or Tauri)
-- [ ] Import/export compositions as JSON files
-- [ ] Tempo tap button alongside BPM slider
+| Phase | Delivered |
+|---|---|
+| 1 | Scaffold (Next 16, Tailwind 4 via PostCSS), types, verified chord data, presets, frequency math |
+| 2 | ChordDiagram (canvas, derived barres), BeatSlot |
+| 3 | Composition state hook, chord palette, progression, diagram row |
+| 4 | Pattern editor (presets + string × finger grid); Vitest added |
+| 5 | Audio playback + metronome with look-ahead scheduler, transport |
+| 6 | PDF export via print view + `window.print()`, title prompt |
+| 7A | localStorage persistence, remembered export title, New composition |
+| 7B | Multi-section compositions with repeats, save format v2 |
 
 ---
 
-## Notes for Cursor Prompting
+## Backlog
 
-When continuing development in Cursor, provide this file as context and use prompts like:
+- [ ] Deploy to Vercel
+- [ ] Expand the chord library (7ths, sus2, sus4, add9, diminished, augmented);
+      each voicing needs a cited source, and higher-position diagrams are already supported
+- [ ] Staff notation export using VexFlow
+- [ ] Import/export compositions as JSON files (the save-format validation can be reused)
+- [ ] Tempo tap button alongside the BPM slider
+- [ ] Desktop packaging (Electron or Tauri)
 
-> "Using the project context in GUITAR_APP_PROJECT_CONTEXT.md, scaffold the Next.js 15 project structure with TypeScript strict mode and Tailwind CSS v4. Create the types/index.ts and lib/chordData.ts files first using the exact data from the context file."
+---
 
-Then proceed component by component, starting with the stateless ones (ChordDiagram, BeatSlot) before wiring up state hooks.
+## Notes for Future Sessions
+
+Read `CLAUDE.md` first: it holds the working agreements (explain React concepts
+with C# analogies, one phase at a time, small files, cited chord sources,
+tests + lint + build before committing) and the data conventions.
