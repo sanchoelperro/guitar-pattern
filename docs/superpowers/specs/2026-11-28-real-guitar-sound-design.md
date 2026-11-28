@@ -53,7 +53,7 @@ like the real instrument, not a "better synth".
 
 1. **Real recordings (chosen).** Sample-based playback: pick the nearest
    recording and pitch it via `playbackRate`. The only option that sounds
-   like the real instrument. Cost: a few hundred KB of audio and a short
+   like the real instrument. Cost: about 1.8 MB of audio (19 MP3s of ~75–125 KB) and a short
    first load.
 2. **Physical modelling (Karplus-Strong + body filter).** No files and
    instant, but still recognisably synthetic. It doesn't meet the goal.
