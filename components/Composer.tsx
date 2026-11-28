@@ -2,17 +2,16 @@
 // The main composer screen. It owns the composition state (via the
 // useComposition hook) and passes data + callbacks down to stateless children.
 
-import BeatSlot from "@/components/BeatSlot";
 import ChordDiagramRow from "@/components/ChordDiagramRow";
 import ChordPalette from "@/components/ChordPalette";
 import ChordProgression from "@/components/ChordProgression";
+import PatternEditor from "@/components/PatternEditor";
 import { useComposition } from "@/hooks/useComposition";
 import { MAX_PROGRESSION_LENGTH } from "@/lib/composition";
-import { countLabel } from "@/lib/counts";
 import type { ReactNode } from "react";
 
 export default function Composer() {
-  const { composition, addChord, removeChordAt, clearProgression } = useComposition();
+  const { composition, addChord, removeChordAt, clearProgression, setPattern } = useComposition();
   const isFull = composition.progression.length >= MAX_PROGRESSION_LENGTH;
 
   return (
@@ -38,13 +37,8 @@ export default function Composer() {
         <ChordDiagramRow progression={composition.progression} />
       </Section>
 
-      {/* Read-only for now; the pattern editor arrives in Phase 4. */}
       <Section title="Pattern">
-        <div className="flex gap-1">
-          {composition.pattern.map((beat, index) => (
-            <BeatSlot key={index} beat={beat} countLabel={countLabel(index)} />
-          ))}
-        </div>
+        <PatternEditor pattern={composition.pattern} onChange={setPattern} />
       </Section>
     </div>
   );

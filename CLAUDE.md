@@ -23,6 +23,11 @@ spec disagree, this file wins (it records later decisions).
   `next.config.ts`; we deliberately replaced it with the PostCSS plugin.
 - ESLint 9 flat config (`eslint.config.mjs`); run with `npm run lint`
   (`next lint` no longer exists).
+- Vitest 5 for unit tests of pure `lib/` code only (no jsdom/React Testing
+  Library). Tests sit next to the code as `lib/*.test.ts`; `npm test` runs
+  once, `npm run test:watch` watches. `@/` paths resolve via Vite's built-in
+  `resolve.tsconfigPaths`. `@types/node` is ^24 to match local Node 24
+  (Vitest 5 requires >= 22).
 - No backend, no database, no extra UI libraries.
   Web Audio API for sound, Canvas for chord diagrams.
 
@@ -42,7 +47,9 @@ spec disagree, this file wins (it records later decisions).
   do not change npm config.
 - Commit at the end of each phase with a clear message. Never push (the user
   adds the remote later).
-- Run `npm run lint` and `npm run build` before declaring a phase done.
+- Run `npm test`, `npm run lint` and `npm run build` before declaring a phase
+  done. Keep logic in pure `lib/` functions (state in, new state out) so it
+  can be tested; components stay thin.
 
 ## Data conventions
 
