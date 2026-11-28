@@ -115,8 +115,10 @@ export function usePlayback(composition: CompositionState) {
     loadingRef.current = true;
     setIsLoading(true);
     void loadSamples(ctx).then((samples) => {
-      if (loadId !== loadIdRef.current) return; // cancelled
+      // Keep the decoded recordings even if this start was cancelled, so the
+      // next Play doesn't decode them again.
       samplesRef.current = samples;
+      if (loadId !== loadIdRef.current) return; // cancelled (Stop, New composition, unmount)
       if (samples === "failed") setNotice(FALLBACK_NOTICE);
       loadingRef.current = false;
       setIsLoading(false);

@@ -30,7 +30,16 @@ export type Output = { input: GainNode; master: GainNode };
 
 export function createOutput(ctx: AudioContext): Output {
   const master = ctx.createGain();
-  master.connect(ctx.destination);
+  // A fast compressor used as a limiter: when several strings and the reverb
+  // peak together it turns them down instead of letting the output clip
+  // (which sounds like crackling). Quiet playing passes through unchanged.
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -6; // dB below full scale
+  limiter.knee.value = 6;
+  limiter.ratio.value = 12;
+  limiter.attack.value = 0.003;
+  limiter.release.value = 0.15;
+  master.connect(limiter).connect(ctx.destination);
 
   const input = ctx.createGain();
   input.connect(master); // dry

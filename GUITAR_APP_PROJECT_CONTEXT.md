@@ -189,11 +189,11 @@ plus the fret number (`lib/audioEngine.ts`).
   voice rings per string; re-plucking it, or a chord change that moves its
   fret, damps it in about 40 ms.
 - **Loading:** recordings download when the page opens and are decoded on the
-  first Play (button shows "Loading…"; clicking cancels). If loading fails,
+  first Play (button shows "Loading…" and is disabled). If loading fails,
   Guitar mode uses a simple triangle tone and shows a notice.
 - **Output** (`lib/synth.ts`): each play session has an input bus (dry + a
   generated ~1.2 s room reverb at low mix) into a master gain that Stop fades
-  out. Click = short sine tick (1000 Hz, accent 1500 Hz), dry.
+  out, then a limiter so full chords never clip. Click = short sine tick (1000 Hz, accent 1500 Hz), dry.
 - The `AudioContext` is created on the first Play click (browser autoplay rules).
 - UI highlights are delayed to match the booked audio time.
 

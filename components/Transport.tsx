@@ -1,6 +1,6 @@
 // Playback controls: Play/Stop, Guitar/Click mode, and the BPM slider.
-// While the guitar recordings load on the first Play, the button reads
-// "Loading…"; clicking it then cancels (same as Stop).
+// While the guitar recordings load on the first Play (well under a second),
+// the button reads "Loading…" and is disabled, so a double-click can't cancel it.
 // All values come from the parent; changes are reported via callbacks
 // ("controlled" inputs, like a TwoWay binding owned by the ViewModel).
 
@@ -29,15 +29,13 @@ const MODES: { value: PlaybackMode; label: string }[] = [
 
 export default function Transport(props: TransportProps) {
   const { isPlaying, isLoading, notice, canPlay, onPlay, onStop, bpm, onBpmChange, mode, onModeChange } = props;
-  const busy = isPlaying || isLoading;
 
   return (
     <div className="flex flex-wrap items-center gap-6 rounded-lg border border-stone-200 bg-white p-4">
       <button
         type="button"
-        onClick={busy ? onStop : onPlay}
-        disabled={!busy && !canPlay}
-        title={isLoading ? "Loading guitar sound (click to cancel)" : undefined}
+        onClick={isPlaying ? onStop : onPlay}
+        disabled={isLoading || (!isPlaying && !canPlay)}
         className="w-24 rounded-md bg-teal-600 py-2 font-semibold text-white hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-40"
       >
         {isLoading ? "Loading…" : isPlaying ? "■ Stop" : "▶ Play"}

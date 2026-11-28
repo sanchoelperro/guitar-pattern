@@ -4,8 +4,12 @@
 
 import { GUITAR_SAMPLES } from "@/lib/guitarSamples";
 
-/** Overall level per note; six notes at once stay comfortably below 1.0. */
-export const SAMPLE_GAIN = 0.5;
+/**
+ * Overall level per note. The recordings are normalised (peaks near full
+ * scale), and up to six strings can ring at once, so this stays well below
+ * 1; the limiter in lib/synth.ts catches the rare peaks that still add up.
+ */
+export const SAMPLE_GAIN = 0.35;
 /** Time constant of the damping fade (setTargetAtTime): ~40 ms to silence. */
 const DAMP_TIME_CONSTANT = 0.012;
 /** After a damp starts, the source is stopped once the fade is inaudible. */

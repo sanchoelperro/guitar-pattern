@@ -123,7 +123,7 @@ always run git commands from this folder.
   chord change that moves its fret damps it (~40 ms). Decoded MP3s skip their
   leading silence (`leadingSilenceSeconds`) so notes stay on the beat.
 - Bytes download on mount; decoding happens on the first Play (button shows
-  "Loading…", clicking cancels). If any file fails, the whole visit uses the
+  "Loading…", disabled). If any file fails, the whole visit uses the
   triangle fallback tone with a notice. Reverb is on notes only, not clicks.
 
 ## Persistence (localStorage)
