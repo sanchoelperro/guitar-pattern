@@ -92,6 +92,8 @@ export default function Composer() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <Transport
             isPlaying={playback.isPlaying}
+            isLoading={playback.isLoading}
+            notice={playback.notice}
             canPlay={hasAnyChords(composition)}
             onPlay={playback.play}
             onStop={playback.stop}
