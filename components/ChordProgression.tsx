@@ -6,9 +6,16 @@ type ChordProgressionProps = {
   progression: ChordName[];
   onRemove: (index: number) => void;
   onClear: () => void;
+  /** Index of the chord currently playing, or null when stopped. */
+  activeIndex?: number | null;
 };
 
-export default function ChordProgression({ progression, onRemove, onClear }: ChordProgressionProps) {
+export default function ChordProgression({
+  progression,
+  onRemove,
+  onClear,
+  activeIndex = null,
+}: ChordProgressionProps) {
   if (progression.length === 0) {
     return <p className="text-stone-500">No chords yet. Pick some from the palette.</p>;
   }
@@ -20,7 +27,9 @@ export default function ChordProgression({ progression, onRemove, onClear }: Cho
         // same chord can appear more than once, so the name alone isn't unique.
         <span
           key={index}
-          className="flex items-center gap-1 rounded-full bg-teal-600 py-1 pl-3 pr-1 font-semibold text-white"
+          className={`flex items-center gap-1 rounded-full py-1 pl-3 pr-1 font-semibold text-white ${
+            index === activeIndex ? "bg-teal-800 ring-4 ring-teal-300" : "bg-teal-600"
+          }`}
         >
           {chord}
           <button

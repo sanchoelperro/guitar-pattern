@@ -24,9 +24,11 @@ import type { Pattern } from "@/types";
 type PatternEditorProps = {
   pattern: Pattern;
   onChange: (pattern: Pattern) => void;
+  /** Index of the beat currently playing, or null when stopped. */
+  activeBeatIndex?: number | null;
 };
 
-export default function PatternEditor({ pattern, onChange }: PatternEditorProps) {
+export default function PatternEditor({ pattern, onChange, activeBeatIndex = null }: PatternEditorProps) {
   const [selectedBeatIndex, setSelectedBeatIndex] = useState(0);
 
   // Derived, not stored: if the pattern got shorter, fall back to its last beat.
@@ -80,7 +82,7 @@ export default function PatternEditor({ pattern, onChange }: PatternEditorProps)
             aria-label={`Edit count ${countLabel(index)} (slot ${index + 1})`}
             className={`rounded-lg p-0.5 ${index === selected ? "ring-2 ring-teal-600" : ""}`}
           >
-            <BeatSlot beat={beat} countLabel={countLabel(index)} />
+            <BeatSlot beat={beat} countLabel={countLabel(index)} isActive={index === activeBeatIndex} />
           </button>
         ))}
       </div>

@@ -67,9 +67,21 @@ spec disagree, this file wins (it records later decisions).
   Bm as the x 2 4 4 3 2 barre.
 - Right-hand fingers are p/i/m/a (not T/R). Presets follow the classical
   convention: p = bass strings, i = string 3, m = string 2, a = string 1.
-- Open issue for Phase 5: presets pluck string 5/6 with p, but C, A, Am, Bm
-  mute string 6 and D, Dm, F mute strings 5 and 6; likely fix is to move p to
-  the chord's lowest sounding string (its root).
+- Muted strings in playback (`resolveBeatNotes` in `lib/playback.ts`): p on a
+  muted string plays the chord's lowest sounding string (its root); i/m/a on
+  a muted string are skipped; a string never sounds twice in one beat.
+
+## Playback model
+
+- Pattern slots are eighth notes (1 + 2 +); BPM counts the numbered beats,
+  so one slot = `60 / bpm / 2` s. Each chord lasts one pass of the pattern.
+- Metronome (Click mode) ticks on numbered counts, accent on count 1 of
+  each chord. Synth mode plays notes only.
+- Timing uses a look-ahead scheduler (`lib/scheduler.ts`): a 25 ms timer
+  books steps up to 100 ms ahead on `AudioContext.currentTime`. Never use
+  setInterval for note timing. UI highlights are delayed to match.
+- Sound generation is in `lib/synth.ts`; `lib/audioEngine.ts` stays pure math.
+  `hooks/usePlayback.ts` wires it together; audio objects live in refs.
 
 ## Structure
 
