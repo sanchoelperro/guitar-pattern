@@ -9,6 +9,11 @@ type ChordDiagramProps = {
   chord: ChordShape;
   /** On-screen width in CSS pixels. Height follows the 4:5 aspect ratio. */
   width?: number;
+  /**
+   * Minimum bitmap resolution multiplier. The screen's own density is used
+   * when higher. The print view passes 4 so diagrams stay sharp on paper.
+   */
+  minPixelRatio?: number;
 };
 
 // All drawing happens in a fixed 80 x 100 "logical" coordinate space,
@@ -126,7 +131,7 @@ function drawChord(ctx: CanvasRenderingContext2D, chord: ChordShape): void {
   }
 }
 
-export default function ChordDiagram({ chord, width = 120 }: ChordDiagramProps) {
+export default function ChordDiagram({ chord, width = 120, minPixelRatio = 1 }: ChordDiagramProps) {
   // Like x:Name in XAML: gives us the real <canvas> element after render.
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const height = (width * LOGICAL_HEIGHT) / LOGICAL_WIDTH;
@@ -139,14 +144,14 @@ export default function ChordDiagram({ chord, width = 120 }: ChordDiagramProps) 
 
     // Size the backing bitmap for the screen's pixel density so lines stay
     // sharp on high-DPI displays, then scale logical units to real pixels.
-    const pixelRatio = window.devicePixelRatio || 1;
+    const pixelRatio = Math.max(window.devicePixelRatio || 1, minPixelRatio);
     canvas.width = Math.round(width * pixelRatio);
     canvas.height = Math.round(height * pixelRatio);
     const scale = (width / LOGICAL_WIDTH) * pixelRatio;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
 
     drawChord(ctx, chord);
-  }, [chord, width, height]);
+  }, [chord, width, height, minPixelRatio]);
 
   return (
     <figure className="flex flex-col items-center gap-1">

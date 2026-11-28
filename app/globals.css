@@ -7,3 +7,21 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
+
+/* Print / PDF settings (the printed sheet is components/PrintView.tsx). */
+@media print {
+  @page {
+    margin: 15mm;
+  }
+
+  body {
+    background: white;
+  }
+
+  /* Browsers drop background colours when printing by default; keep the
+     teal chord pills and diagram dots. */
+  .print-view {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

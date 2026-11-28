@@ -83,6 +83,20 @@ spec disagree, this file wins (it records later decisions).
 - Sound generation is in `lib/synth.ts`; `lib/audioEngine.ts` stays pure math.
   `hooks/usePlayback.ts` wires it together; audio objects live in refs.
 
+## PDF export
+
+- No popup window. `components/PrintView.tsx` is always rendered but hidden
+  on screen (`hidden print:block`); the editor UI is `print:hidden`. So the
+  export button and a plain Ctrl+P both print the MelBay sheet.
+- Export flow: title prompt -> `cleanTitle` -> `flushSync` the title into the
+  print view -> `printDocument(suggestedFileName(title))`, which swaps
+  `document.title` (the browser's default PDF file name) and restores it on
+  `afterprint`. No BPM on the sheet.
+- Chord diagrams print straight from canvas, drawn at 4x resolution
+  (`minPixelRatio`); no toDataURL images needed.
+- Print CSS lives in `app/globals.css` (`@page` margin, print-color-adjust
+  so teal pills/dots survive printing).
+
 ## Structure
 
 - `app/` routes (`page.tsx`, `layout.tsx`, `globals.css`)
