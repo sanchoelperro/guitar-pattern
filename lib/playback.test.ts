@@ -61,7 +61,7 @@ describe("positionAt", () => {
 describe("resolveBeatNotes", () => {
   it("plays the fretted note on each string", () => {
     const notes = resolveBeatNotes(CHORDS.C, [{ stringNumber: 5, finger: "p" }]);
-    expect(notes).toEqual([{ stringNumber: 5, frequency: fretToFrequency(5, 3) }]); // C3
+    expect(notes).toEqual([{ stringNumber: 5, frequency: fretToFrequency(5, 3), midi: 48, finger: "p" }]); // C3
   });
 
   it("lowest sounding string is the root string", () => {
@@ -73,7 +73,18 @@ describe("resolveBeatNotes", () => {
   it("moves the thumb from a muted string to the root", () => {
     // D mutes strings 6 and 5: p on 5 plays the open D string instead
     const notes = resolveBeatNotes(CHORDS.D, [{ stringNumber: 5, finger: "p" }]);
-    expect(notes).toEqual([{ stringNumber: 4, frequency: fretToFrequency(4, 0) }]);
+    expect(notes).toEqual([{ stringNumber: 4, frequency: fretToFrequency(4, 0), midi: 50, finger: "p" }]);
+  });
+
+  it("notes carry midi and finger", () => {
+    expect(resolveBeatNotes(CHORDS.C, [{ stringNumber: 5, finger: "p" }, { stringNumber: 2, finger: "m" }])).toEqual([
+      { stringNumber: 5, frequency: fretToFrequency(5, 3), midi: 48, finger: "p" },
+      { stringNumber: 2, frequency: fretToFrequency(2, 1), midi: 60, finger: "m" },
+    ]);
+  });
+
+  it("thumb moved to the root keeps finger p and the root's midi", () => {
+    expect(resolveBeatNotes(CHORDS.D, [{ stringNumber: 6, finger: "p" }])[0]).toMatchObject({ stringNumber: 4, midi: 50, finger: "p" });
   });
 
   it("skips i/m/a on a muted string", () => {

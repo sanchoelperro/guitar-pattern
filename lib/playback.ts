@@ -1,8 +1,8 @@
 // Pure playback rules: timing, position in the loop, and which notes a beat
 // actually sounds on a given chord. No Web Audio here (see lib/synth.ts).
 
-import { chordStringFrequency, stringNumberToIndex } from "@/lib/audioEngine";
-import type { Beat, ChordShape, Section, StringNumber } from "@/types";
+import { chordStringFrequency, fretToMidi, stringNumberToIndex } from "@/lib/audioEngine";
+import type { Beat, ChordShape, RightHandFinger, Section, StringNumber } from "@/types";
 
 /**
  * Seconds per pattern slot. Slots are eighth notes (counted 1 + 2 +),
@@ -73,7 +73,16 @@ export function lowestSoundingString(chord: ChordShape): StringNumber {
   throw new Error(`Chord ${chord.name} has no sounding strings`);
 }
 
-export type SoundingNote = { stringNumber: StringNumber; frequency: number };
+/**
+ * One note to sound. `midi` picks the guitar recording, `frequency` drives
+ * the fallback tone, `finger` sets the dynamics (lib/expression.ts).
+ */
+export type SoundingNote = {
+  stringNumber: StringNumber;
+  frequency: number;
+  midi: number;
+  finger: RightHandFinger; // stays "p" when the thumb moved to the root
+};
 
 /**
  * The notes a beat sounds on a chord.
@@ -90,7 +99,12 @@ export function resolveBeatNotes(chord: ChordShape, beat: Beat): SoundingNote[] 
       stringNumber = lowestSoundingString(chord);
     }
     if (result.some((n) => n.stringNumber === stringNumber)) continue;
-    result.push({ stringNumber, frequency: chordStringFrequency(chord, stringNumber)! });
+    result.push({
+      stringNumber,
+      frequency: chordStringFrequency(chord, stringNumber)!,
+      midi: fretToMidi(stringNumber, chord.frets[stringNumberToIndex(stringNumber)]!),
+      finger: note.finger,
+    });
   }
   return result;
 }
